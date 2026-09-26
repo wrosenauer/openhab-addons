@@ -35,4 +35,5 @@ public class Vehicle {
     public @Nullable AuxiliaryHeating auxiliaryHeating;
     public @Nullable ActiveVentilation activeVentilation;
     public @Nullable Charging charging;
+    public @Nullable ChargingProfiles chargingProfiles;
 }

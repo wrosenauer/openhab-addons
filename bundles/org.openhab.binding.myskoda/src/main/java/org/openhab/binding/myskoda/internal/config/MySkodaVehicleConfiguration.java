@@ -26,4 +26,5 @@ public class MySkodaVehicleConfiguration {
     public String vin = "";
     public int refreshInterval = 15;
     public String sPin = "";
+    public String chargingProfile = "";
 }
