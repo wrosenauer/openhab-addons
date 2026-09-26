@@ -29,5 +29,7 @@ public class ChargingStatus {
     public String fullyChargedAt = "";
     public String state = "";
     public String chargeType = "";
+    public String plugConnectionState = "";
+    public String plugLockState = "";
     public @Nullable BatteryStatus battery;
 }
