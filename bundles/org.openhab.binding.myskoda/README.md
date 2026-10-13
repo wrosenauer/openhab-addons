@@ -319,6 +319,17 @@ Location    MySkoda_Location          "Location"              { channel="myskoda
 The binding has not been released as part of openHAB yet, so there are no version numbers; the
 dates below refer to the entries in the [changelog](#changelog).
 
+### From the 2026-09-26 Version
+
+With the 2026-09-26 version, a `vehicle` thing created with that version could not be
+initialized: it stayed `UNINITIALIZED`, and the log showed `Could not inform the ThingTracker`
+when adding it, or `IllegalArgumentException: Duplicate channels
+myskoda:vehicle:...:charging#plug-connection-state` after a restart. Updating the binding does
+not repair such a thing, because it was stored without the information that it is already up
+to date. **Delete the affected `vehicle` thing and add it again** after updating; item links
+are kept if you use the same thing id. Things created with the 2026-08-31 version and upgraded
+are not affected.
+
 ### From the 2026-08-31 Version
 
 - **New channels are added automatically.** Existing `vehicle` things created in the UI get the
@@ -356,6 +367,12 @@ dates below refer to the entries in the [changelog](#changelog).
   renamed or removed.
 
 ## Changelog
+
+### 2026-10-13
+
+- Fix: newly created `vehicle` things got stuck in `UNINITIALIZED` with "Duplicate channels"
+  errors. The thing type did not declare its `thingTypeVersion`, so openHAB applied all update
+  instructions to new things, re-adding channels they already had.
 
 ### 2026-09-26
 
