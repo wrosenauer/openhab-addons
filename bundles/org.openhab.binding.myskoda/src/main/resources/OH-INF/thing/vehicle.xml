@@ -27,6 +27,10 @@
 			<channel-group id="chargingProfile" typeId="charging-profile-values"/>
 		</channel-groups>
 
+		<properties>
+			<property name="thingTypeVersion">4</property>
+		</properties>
+
 		<config-description>
 			<parameter name="vin" type="text" required="true">
 				<label>VIN</label>
