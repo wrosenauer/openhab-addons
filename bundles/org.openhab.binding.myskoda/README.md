@@ -306,6 +306,7 @@ Location    MySkoda_Location          "Location"              { channel="myskoda
 
 | Symptom                                                        | Cause and fix                                                                                                                                              |
 |----------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Vehicle `OFFLINE`, "Authentication challenge without WWW-Authenticate header" (versions before 2026-10-14) | The API rejected the API key - it is invalid or expired. Create a new key in the app; update the binding to get a clear error message. |
 | Bridge `OFFLINE`, "API key has expired"                        | Create a new key in the MyŠkoda app and update the bridge's `apiKey`.                                                                                     |
 | Vehicle `OFFLINE` with a configuration error after the first poll | The key does not cover this VIN (or is invalid). Check the VIN, or create a key that includes the vehicle.                                                |
 | Vehicle `OFFLINE`, rate limit message                          | The vehicle's hourly quota is used up. It comes back online by itself; increase `refreshInterval` or send fewer commands.                                    |
@@ -367,6 +368,12 @@ are not affected.
   renamed or removed.
 
 ## Changelog
+
+### 2026-10-14
+
+- Fix: a rejected API key was reported as `COMMUNICATION_ERROR` "HTTP protocol violation:
+  Authentication challenge without WWW-Authenticate header" instead of as an invalid or expired
+  key. The binding now uses its own HTTP client that passes such responses through.
 
 ### 2026-10-13
 
