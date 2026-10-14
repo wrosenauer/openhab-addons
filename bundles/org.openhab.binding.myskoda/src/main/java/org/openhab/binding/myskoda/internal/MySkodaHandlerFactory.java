@@ -19,6 +19,7 @@ import java.util.Set;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 import org.eclipse.jetty.client.HttpClient;
+import org.openhab.binding.myskoda.internal.api.MySkodaApiClient;
 import org.openhab.binding.myskoda.internal.handler.MySkodaAccountHandler;
 import org.openhab.binding.myskoda.internal.handler.MySkodaVehicleHandler;
 import org.openhab.core.io.net.http.HttpClientFactory;
@@ -28,9 +29,13 @@ import org.openhab.core.thing.ThingTypeUID;
 import org.openhab.core.thing.binding.BaseThingHandlerFactory;
 import org.openhab.core.thing.binding.ThingHandler;
 import org.openhab.core.thing.binding.ThingHandlerFactory;
+import org.osgi.service.component.ComponentContext;
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
+import org.osgi.service.component.annotations.Deactivate;
 import org.osgi.service.component.annotations.Reference;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The {@link MySkodaHandlerFactory} is responsible for creating things and thing handlers.
@@ -43,14 +48,33 @@ public class MySkodaHandlerFactory extends BaseThingHandlerFactory {
 
     private static final Set<ThingTypeUID> SUPPORTED_THING_TYPES_UIDS = Set.of(THING_TYPE_ACCOUNT, THING_TYPE_VEHICLE);
 
+    private final Logger logger = LoggerFactory.getLogger(MySkodaHandlerFactory.class);
     private final HttpClient httpClient;
     private final MySkodaStateDescriptionProvider stateDescriptionProvider;
 
     @Activate
     public MySkodaHandlerFactory(final @Reference HttpClientFactory httpClientFactory,
             final @Reference MySkodaStateDescriptionProvider stateDescriptionProvider) {
-        this.httpClient = httpClientFactory.getCommonHttpClient();
+        // a dedicated client, see MySkodaApiClient.prepareHttpClient
+        this.httpClient = httpClientFactory.createHttpClient(BINDING_ID);
+        try {
+            httpClient.start();
+        } catch (Exception e) {
+            throw new IllegalStateException("Could not start the MySkoda HTTP client", e);
+        }
+        MySkodaApiClient.prepareHttpClient(httpClient);
         this.stateDescriptionProvider = stateDescriptionProvider;
+    }
+
+    @Override
+    @Deactivate
+    protected void deactivate(ComponentContext componentContext) {
+        try {
+            httpClient.stop();
+        } catch (Exception e) {
+            logger.debug("Could not stop the MySkoda HTTP client: {}", e.getMessage());
+        }
+        super.deactivate(componentContext);
     }
 
     @Override

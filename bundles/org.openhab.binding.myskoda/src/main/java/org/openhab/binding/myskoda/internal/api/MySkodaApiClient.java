@@ -21,6 +21,7 @@ import java.util.concurrent.TimeoutException;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 import org.eclipse.jetty.client.HttpClient;
+import org.eclipse.jetty.client.WWWAuthenticationProtocolHandler;
 import org.eclipse.jetty.client.api.ContentResponse;
 import org.eclipse.jetty.client.api.Request;
 import org.eclipse.jetty.client.util.StringContentProvider;
@@ -53,7 +54,7 @@ import com.google.gson.JsonParseException;
 @NonNullByDefault
 public class MySkodaApiClient {
 
-    private static final String BASE_URL = "https://public.api.connect.skoda-auto.cz";
+    static final String BASE_URL = "https://public.api.connect.skoda-auto.cz";
     private static final int REQUEST_TIMEOUT_MS = 10_000;
 
     private static final String PROBLEM_API_KEY_EXPIRED = "/api-key-expired";
@@ -65,12 +66,32 @@ public class MySkodaApiClient {
     private final Map<String, MySkodaRateLimiter> rateLimiters = new ConcurrentHashMap<>();
     private final Gson gson = new Gson();
 
+    private final String baseUrl;
     private String apiKey;
     private @Nullable String apiKeyExpiresAt;
 
+    /**
+     * @param httpClient a client prepared with {@link #prepareHttpClient(HttpClient)}
+     */
     public MySkodaApiClient(HttpClient httpClient, String apiKey) {
+        this(httpClient, apiKey, BASE_URL);
+    }
+
+    MySkodaApiClient(HttpClient httpClient, String apiKey, String baseUrl) {
         this.httpClient = httpClient;
         this.apiKey = apiKey;
+        this.baseUrl = baseUrl;
+    }
+
+    /**
+     * Prepare a started, dedicated {@link HttpClient} for the API. The API answers a rejected API
+     * key with a {@code 401} that carries no {@code WWW-Authenticate} header - there is no challenge
+     * for API-key authentication. Jetty's authentication protocol handler rejects such a response
+     * as a protocol violation before it can be read, hiding the actual problem (e.g. an expired
+     * key), so the handler is removed. This must not be done on openHAB's shared common client.
+     */
+    public static void prepareHttpClient(HttpClient httpClient) {
+        httpClient.getProtocolHandlers().remove(WWWAuthenticationProtocolHandler.NAME);
     }
 
     public void setApiKey(String apiKey) {
@@ -177,7 +198,7 @@ public class MySkodaApiClient {
         MySkodaRateLimiter rateLimiter = rateLimiters.computeIfAbsent(vin, v -> new MySkodaRateLimiter());
         rateLimiter.checkAllowed();
 
-        Request request = httpClient.newRequest(BASE_URL + path).method(method)
+        Request request = httpClient.newRequest(baseUrl + path).method(method)
                 .timeout(REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS).header("X-API-Key", apiKey)
                 .header("Accept", "application/json");
         if (jsonBody != null) {
