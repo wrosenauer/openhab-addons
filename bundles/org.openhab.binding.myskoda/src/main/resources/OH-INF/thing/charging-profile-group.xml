@@ -49,7 +49,7 @@
 		<state readOnly="true"/>
 	</channel-type>
 	<channel-type id="profile-target-state-of-charge">
-		<item-type>Number:Dimensionless</item-type>
+		<item-type unitHint="%">Number:Dimensionless</item-type>
 		<label>Profile Target State of Charge</label>
 		<description>Target state of charge of this charging profile.</description>
 		<category>Battery</category>
@@ -57,7 +57,7 @@
 			<tag>Setpoint</tag>
 			<tag>Level</tag>
 		</tags>
-		<state pattern="%.0f %unit%" min="50" max="100" step="10"/>
+		<state pattern="%.0f %%" min="50" max="100" step="10"/>
 	</channel-type>
 	<channel-type id="profile-max-charge-current" advanced="true">
 		<item-type>String</item-type>
@@ -99,7 +99,7 @@
 		</tags>
 	</channel-type>
 	<channel-type id="min-state-of-charge" advanced="true">
-		<item-type>Number:Dimensionless</item-type>
+		<item-type unitHint="%">Number:Dimensionless</item-type>
 		<label>Minimum State of Charge</label>
 		<description>Battery level below which charging starts immediately, if enabled.</description>
 		<category>Battery</category>
@@ -107,7 +107,7 @@
 			<tag>Setpoint</tag>
 			<tag>Level</tag>
 		</tags>
-		<state pattern="%.0f %unit%" min="0" max="100"/>
+		<state pattern="%.0f %%" min="0" max="100"/>
 	</channel-type>
 	<channel-type id="profile-timers" advanced="true">
 		<item-type>String</item-type>

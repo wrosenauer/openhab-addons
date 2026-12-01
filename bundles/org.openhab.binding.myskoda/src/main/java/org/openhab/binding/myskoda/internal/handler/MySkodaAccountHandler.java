@@ -38,7 +38,11 @@ import org.openhab.core.types.Command;
 public class MySkodaAccountHandler extends BaseBridgeHandler {
 
     private final HttpClient httpClient;
-    private @Nullable MySkodaApiClient apiClient;
+    // kept when the bridge is re-initialized (e.g. after a configuration change), so the
+    // per-vehicle rate limits survive and a running 429 block is honored
+    private @Nullable MySkodaApiClient retainedClient;
+    // the client while the bridge is initialized with an API key
+    private volatile @Nullable MySkodaApiClient apiClient;
 
     public MySkodaAccountHandler(Bridge bridge, HttpClient httpClient) {
         super(bridge);
@@ -53,8 +57,21 @@ public class MySkodaAccountHandler extends BaseBridgeHandler {
                     "@text/myskoda.account.no-api-key");
             return;
         }
-        apiClient = new MySkodaApiClient(httpClient, config.apiKey);
+        MySkodaApiClient client = retainedClient;
+        if (client == null) {
+            client = new MySkodaApiClient(httpClient, config.apiKey);
+            retainedClient = client;
+        } else {
+            client.setApiKey(config.apiKey);
+        }
+        apiClient = client;
         updateStatus(ThingStatus.ONLINE);
+    }
+
+    @Override
+    public void dispose() {
+        apiClient = null;
+        super.dispose();
     }
 
     @Override
@@ -67,26 +84,34 @@ public class MySkodaAccountHandler extends BaseBridgeHandler {
     }
 
     /**
-     * Called by a {@link MySkodaVehicleHandler} after a successful API call to surface the
+     * Called by a {@link MySkodaVehicleHandler} after a successful API call. Surfaces the
      * {@code X-API-Key-Expires-At} value as a bridge property, since the public API has no
      * refresh-token mechanism - the user must regenerate the key in the MySkoda app before it
-     * expires.
+     * expires - and brings the bridge back online if a rejected key is accepted again.
      */
-    public void refreshApiKeyExpiryProperty() {
+    public void reportSuccess() {
         MySkodaApiClient client = apiClient;
-        String expiresAt = client == null ? null : client.getApiKeyExpiresAt();
+        if (client == null) {
+            return;
+        }
+        String expiresAt = client.getApiKeyExpiresAt();
         if (expiresAt != null) {
             updateProperty(PROPERTY_API_KEY_EXPIRES_AT, expiresAt);
+        }
+        if (getThing().getStatus() != ThingStatus.ONLINE) {
+            updateStatus(ThingStatus.ONLINE);
         }
     }
 
     /**
-     * Called by a {@link MySkodaVehicleHandler} when the API key is rejected as expired.
+     * Called by a {@link MySkodaVehicleHandler} when the API refused the API key. A key that is
+     * rejected (expired, revoked or invalid) takes the bridge offline; a key that only does not
+     * cover one vehicle is that vehicle's problem.
      */
     public void reportAuthError(MySkodaAuthException e) {
-        if (e.isExpired()) {
+        if (e.isKeyRejected()) {
             updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR,
-                    "@text/myskoda.account.api-key-expired");
+                    e.isExpired() ? "@text/myskoda.account.api-key-expired" : "@text/myskoda.account.api-key-rejected");
         }
     }
 }

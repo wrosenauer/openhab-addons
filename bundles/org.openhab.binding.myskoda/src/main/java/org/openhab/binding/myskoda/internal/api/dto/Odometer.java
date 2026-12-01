@@ -13,6 +13,7 @@
 package org.openhab.binding.myskoda.internal.api.dto;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
+import org.eclipse.jdt.annotation.Nullable;
 
 /**
  * The {@link Odometer} dto reports the current mileage of the vehicle.
@@ -22,6 +23,6 @@ import org.eclipse.jdt.annotation.NonNullByDefault;
 @NonNullByDefault
 public class Odometer {
 
-    public long mileageInKm;
+    public @Nullable Long mileageInKm;
     public String carCapturedTimestamp = "";
 }

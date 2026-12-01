@@ -26,15 +26,30 @@ public class MySkodaAuthException extends MySkodaApiException {
 
     private static final long serialVersionUID = 1L;
 
+    private final boolean keyRejected;
     private final boolean expired;
 
-    public MySkodaAuthException(String message, boolean expired) {
+    /**
+     * @param keyRejected true if the API rejected the key itself (HTTP 401), false if the key is
+     *            valid but does not cover the vehicle (HTTP 403)
+     * @param expired true if the key was rejected because it expired
+     */
+    public MySkodaAuthException(String message, boolean keyRejected, boolean expired) {
         super(message);
+        this.keyRejected = keyRejected;
         this.expired = expired;
     }
 
     /**
-     * @return true if the key is expired (HTTP 401), false if it is simply not authorized (HTTP 403)
+     * @return true if the API rejected the key itself (HTTP 401): it is expired, revoked or invalid
+     */
+    public boolean isKeyRejected() {
+        return keyRejected;
+    }
+
+    /**
+     * @return true if the key was rejected because it expired (HTTP 401 with the problem type
+     *         {@code api-key-expired})
      */
     public boolean isExpired() {
         return expired;

@@ -23,6 +23,7 @@ import java.util.List;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.junit.jupiter.api.Test;
+import org.openhab.binding.myskoda.internal.api.MySkodaGson;
 
 import com.google.gson.Gson;
 
@@ -35,7 +36,7 @@ import com.google.gson.Gson;
 @NonNullByDefault
 class VehicleResponseDeserializationTest {
 
-    private final Gson gson = new Gson();
+    private final Gson gson = MySkodaGson.get();
 
     @Test
     void deserializesBevVehicleResponse() throws IOException {
@@ -114,6 +115,31 @@ class VehicleResponseDeserializationTest {
         assertThat(vehicle.operations.get(0).vehicleDependentParameters.get(0).name, is("startMode"));
         // not reported before API 1.2.0
         assertThat(vehicle.operations.get(1).vehicleDependentParameters, is((List<VehicleDependentParameter>) null));
+    }
+
+    @Test
+    void explicitNullsKeepTheDefaults() {
+        VehicleResponse response = gson.fromJson("""
+                {"vehicle": {"vin": "TMBJB9NY5RF999999", "name": null,
+                  "status": {"overall": {"locked": "YES", "doorsLocked": null}},
+                  "odometer": {"carCapturedTimestamp": "2026-06-01T12:00:00Z"},
+                  "charging": {"status": {"state": null, "chargingErrorReason": null}},
+                  "chargingProfiles": {"profiles": null},
+                  "operations": null},
+                 "errors": null}
+                """, VehicleResponse.class);
+
+        Vehicle vehicle = response.vehicle;
+        assertThat(vehicle, notNullValue());
+        assertThat(vehicle.name, is(""));
+        assertThat(vehicle.status.overall.doorsLocked, is(""));
+        assertThat(vehicle.charging.status.state, is(""));
+        assertThat(vehicle.charging.status.chargingErrorReason, is(""));
+        assertThat(vehicle.chargingProfiles.profiles, is(List.of()));
+        assertThat(response.errors, is(List.of()));
+        // fields without a default stay null: unknown operations are not "no operations"
+        assertThat(vehicle.operations, is((List<VehicleOperation>) null));
+        assertThat(vehicle.odometer.mileageInKm, is((Long) null));
     }
 
     private String readFixture(String name) throws IOException {

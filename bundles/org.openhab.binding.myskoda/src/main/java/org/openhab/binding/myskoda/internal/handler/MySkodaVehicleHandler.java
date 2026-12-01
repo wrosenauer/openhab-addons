@@ -80,6 +80,7 @@ import org.openhab.core.thing.ChannelUID;
 import org.openhab.core.thing.Thing;
 import org.openhab.core.thing.ThingStatus;
 import org.openhab.core.thing.ThingStatusDetail;
+import org.openhab.core.thing.ThingStatusInfo;
 import org.openhab.core.thing.binding.BaseThingHandler;
 import org.openhab.core.thing.binding.ThingHandlerCallback;
 import org.openhab.core.thing.type.ChannelGroupTypeUID;
@@ -227,6 +228,9 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
     private volatile Map<String, Set<String>> supportedParameters = Map.of();
     // channel groups whose data the vehicle does not support; only used by the polling job
     private final Set<String> unsupportedGroups = new HashSet<>();
+    // channel groups whose data the vehicle reported since the handler was initialized; only used
+    // by the polling job
+    private final Set<String> reportedGroups = new HashSet<>();
 
     public MySkodaVehicleHandler(Thing thing, MySkodaStateDescriptionProvider stateDescriptionProvider) {
         super(thing);
@@ -246,17 +250,65 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
             return;
         }
         updateStatus(ThingStatus.UNKNOWN);
-        pollingJob = scheduler.scheduleWithFixedDelay(this::updateData, 0, config.refreshInterval, TimeUnit.MINUTES);
+        startPolling();
     }
 
     @Override
     public void dispose() {
+        stopPolling();
+        // forget what the vehicle supports, so the next initialization applies it again
+        stateDescriptionProvider.removeChannelsOfThing(getThing().getUID());
+        supportedOperations = null;
+        supportedParameters = Map.of();
+        synchronized (unsupportedGroups) {
+            unsupportedGroups.clear();
+            reportedGroups.clear();
+        }
+        super.dispose();
+    }
+
+    /**
+     * (Re)start polling with an immediate first poll.
+     */
+    private synchronized void startPolling() {
+        ScheduledFuture<?> job = pollingJob;
+        if (job != null) {
+            // do not interrupt a running poll; it finishes before the next one starts
+            job.cancel(false);
+        }
+        pollingJob = scheduler.scheduleWithFixedDelay(this::updateData, 0, config.refreshInterval, TimeUnit.MINUTES);
+    }
+
+    private synchronized void stopPolling() {
         ScheduledFuture<?> job = pollingJob;
         if (job != null) {
             job.cancel(true);
             pollingJob = null;
         }
-        super.dispose();
+    }
+
+    /**
+     * Poll right away when the bridge comes back online after it kept this vehicle offline (e.g.
+     * once a missing or rejected API key was replaced), instead of waiting a whole refresh
+     * interval. Polls of a vehicle that is online or still initializing are left alone, as every
+     * poll counts against the vehicle's quota.
+     */
+    @Override
+    public void bridgeStatusChanged(ThingStatusInfo bridgeStatusInfo) {
+        if (bridgeStatusInfo.getStatus() == ThingStatus.ONLINE) {
+            ThingStatusInfo status = getThing().getStatusInfo();
+            boolean heldOffline = status.getStatus() == ThingStatus.OFFLINE
+                    && (status.getStatusDetail() == ThingStatusDetail.BRIDGE_OFFLINE
+                            || status.getStatusDetail() == ThingStatusDetail.BRIDGE_UNINITIALIZED
+                            || status.getStatusDetail() == ThingStatusDetail.CONFIGURATION_ERROR);
+            synchronized (this) {
+                if (heldOffline && pollingJob != null) {
+                    startPolling();
+                }
+            }
+        } else if (bridgeStatusInfo.getStatus() == ThingStatus.OFFLINE) {
+            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.BRIDGE_OFFLINE);
+        }
     }
 
     private @Nullable MySkodaAccountHandler getAccountHandler() {
@@ -275,12 +327,12 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
         }
         MySkodaApiClient apiClient = accountHandler.getApiClient();
         if (apiClient == null) {
-            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.BRIDGE_UNINITIALIZED);
+            // the bridge has no usable API key; bridgeStatusChanged polls again once it has
+            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.BRIDGE_OFFLINE);
             return;
         }
         try {
             VehicleResponse response = apiClient.getVehicle(config.vin);
-            accountHandler.refreshApiKeyExpiryProperty();
             Vehicle vehicle = response.vehicle;
             if (vehicle == null) {
                 updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.COMMUNICATION_ERROR,
@@ -288,6 +340,9 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
                 return;
             }
             updateStatus(ThingStatus.ONLINE);
+            // only after this vehicle is online, so the bridge coming back online does not make it
+            // poll again right away
+            accountHandler.reportSuccess();
             updateVehicleProperties(vehicle);
             updateChannelStructure(vehicle, response.errors);
             updateStatusGroup(vehicle.status);
@@ -310,6 +365,11 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
             updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.COMMUNICATION_ERROR, e.getMessage());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+        } catch (RuntimeException e) {
+            // an exception escaping a scheduled job cancels all its later runs, freezing the thing
+            logger.warn("Unexpected error updating MySkoda vehicle {}: {}", config.vin, e.toString());
+            logger.debug("Unexpected error details", e);
+            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.COMMUNICATION_ERROR, e.toString());
         }
     }
 
@@ -327,12 +387,15 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
      * when that changes. Package-private for tests.
      */
     void updateChannelStructure(Vehicle vehicle, List<VehicleError> errors) {
-        boolean changed = false;
-        for (DataGroup dataGroup : DATA_GROUPS) {
-            if (dataGroup.part().apply(vehicle) != null) {
-                changed |= unsupportedGroups.remove(dataGroup.group());
-            } else if (isUnsupported(dataGroup, errors)) {
-                changed |= unsupportedGroups.add(dataGroup.group());
+        synchronized (unsupportedGroups) {
+            for (DataGroup dataGroup : DATA_GROUPS) {
+                String group = dataGroup.group();
+                if (dataGroup.part().apply(vehicle) != null) {
+                    reportedGroups.add(group);
+                    unsupportedGroups.remove(group);
+                } else if (isUnsupported(dataGroup, errors, reportedGroups.contains(group))) {
+                    unsupportedGroups.add(group);
+                }
             }
         }
         List<VehicleOperation> operations = vehicle.operations;
@@ -352,27 +415,49 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
                         config.vin, supported, parameters);
                 supportedOperations = supported;
                 supportedParameters = Map.copyOf(parameters);
-                changed = true;
             }
         }
-        if (changed) {
-            applyChannelStructure();
-        }
+        // applied on every poll, so a change that could not be applied (no callback) is not lost;
+        // it only updates the thing when its channels differ
+        applyChannelStructure();
     }
 
     /**
-     * A part missing from the response is unsupported unless an error reports it as currently
-     * disabled or unavailable. Without {@code include}, the API omits unsupported parts without an
-     * error, but an {@code *_UNSUPPORTED} error is accepted as well.
+     * Whether a part missing from the response is unsupported. An {@code *_UNSUPPORTED} error says
+     * so explicitly. Without {@code include}, the API omits unsupported parts without an error, so a
+     * part missing without an error is unsupported as well - unless the vehicle reported it before,
+     * in which case it is only missing for now. Any other error for the part (disabled, unavailable
+     * or a new kind) keeps the group.
      */
-    private static boolean isUnsupported(DataGroup dataGroup, List<VehicleError> errors) {
+    private static boolean isUnsupported(DataGroup dataGroup, List<VehicleError> errors, boolean reportedBefore) {
+        String reason = errorReason(dataGroup, errors);
+        if (reason == null) {
+            return !reportedBefore;
+        }
+        return "UNSUPPORTED".equals(reason);
+    }
+
+    /**
+     * @return the reason of the error the API reports for the part of a data group (e.g.
+     *         {@code UNAVAILABLE} for {@code CHARGING_UNAVAILABLE}), or null if there is none. An
+     *         error belongs to the data group with the longest matching prefix, so
+     *         {@code CHARGING_PROFILES_UNAVAILABLE} is not an error of {@code CHARGING}.
+     */
+    private static @Nullable String errorReason(DataGroup dataGroup, List<VehicleError> errors) {
         for (VehicleError error : errors) {
-            if (error.type.equals(dataGroup.errorPrefix() + "_DISABLED")
-                    || error.type.equals(dataGroup.errorPrefix() + "_UNAVAILABLE")) {
-                return false;
+            String owner = null;
+            for (DataGroup candidate : DATA_GROUPS) {
+                String prefix = candidate.errorPrefix() + "_";
+                if (error.type.startsWith(prefix) && (owner == null || prefix.length() > owner.length())) {
+                    owner = prefix;
+                }
+            }
+            String prefix = dataGroup.errorPrefix() + "_";
+            if (prefix.equals(owner)) {
+                return error.type.substring(prefix.length());
             }
         }
-        return true;
+        return null;
     }
 
     /**
@@ -388,10 +473,14 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
         Map<ChannelUID, Channel> channels = new LinkedHashMap<>();
         getThing().getChannels().forEach(channel -> channels.put(channel.getUID(), channel));
         Set<ChannelUID> before = Set.copyOf(channels.keySet());
+        Set<String> unsupported;
+        synchronized (unsupportedGroups) {
+            unsupported = Set.copyOf(unsupportedGroups);
+        }
 
         for (DataGroup dataGroup : DATA_GROUPS) {
             String group = dataGroup.group();
-            if (unsupportedGroups.contains(group)) {
+            if (unsupported.contains(group)) {
                 channels.keySet().removeIf(channelUID -> group.equals(channelUID.getGroupId()));
             } else if (channels.keySet().stream().noneMatch(channelUID -> group.equals(channelUID.getGroupId()))) {
                 callback.createChannelBuilders(new ChannelGroupUID(getThing().getUID(), group),
@@ -410,7 +499,7 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
                 stateDescriptionProvider.setReadOnly(channelUID, !isSupported);
             } else if (!isSupported) {
                 channels.remove(channelUID);
-            } else if (!unsupportedGroups.contains(commandChannel.group()) && !channels.containsKey(channelUID)) {
+            } else if (!unsupported.contains(commandChannel.group()) && !channels.containsKey(channelUID)) {
                 channels.put(channelUID, callback
                         .createChannelBuilder(channelUID, new ChannelTypeUID(BINDING_ID, commandChannel.channel()))
                         .build());
@@ -419,7 +508,7 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
 
         if (!channels.keySet().equals(before)) {
             logger.debug("Adapting channels of vehicle {}: unsupported groups {}, supported operations {}", config.vin,
-                    unsupportedGroups, supported);
+                    unsupported, supported);
             updateThing(editThing().withChannels(new ArrayList<>(channels.values())).build());
         }
     }
@@ -457,7 +546,7 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
         }
         OverallVehicleStatus overall = status.overall;
         if (overall != null) {
-            updateState(channel(GROUP_STATUS, CHANNEL_OVERALL_DOORS_LOCKED), new StringType(overall.doorsLocked));
+            updateState(channel(GROUP_STATUS, CHANNEL_OVERALL_DOORS_LOCKED), stringOrUndef(overall.doorsLocked));
             updateState(channel(GROUP_STATUS, CHANNEL_LOCKED), lockedState(overall.locked));
             updateState(channel(GROUP_STATUS, CHANNEL_RELIABLE_LOCK_STATUS), stringOrUndef(overall.reliableLockStatus));
             updateState(channel(GROUP_STATUS, CHANNEL_DOORS), stringOrUndef(overall.doors));
@@ -485,8 +574,9 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
         if (odometer == null) {
             return;
         }
-        updateState(channel(GROUP_ODOMETER, CHANNEL_MILEAGE),
-                new QuantityType<>(odometer.mileageInKm, MetricPrefix.KILO(SIUnits.METRE)));
+        Long mileageInKm = odometer.mileageInKm;
+        updateState(channel(GROUP_ODOMETER, CHANNEL_MILEAGE), mileageInKm == null ? UnDefType.UNDEF
+                : new QuantityType<>(mileageInKm, MetricPrefix.KILO(SIUnits.METRE)));
         updateState(channel(GROUP_ODOMETER, CHANNEL_LAST_UPDATED), dateTimeOrUndef(odometer.carCapturedTimestamp));
     }
 
@@ -945,6 +1035,10 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
             logger.debug("Command failure details", e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+        } catch (RuntimeException e) {
+            logger.warn("Unexpected error sending command {} to {} for vehicle {}: {}", command, channelUID, config.vin,
+                    e.toString());
+            logger.debug("Unexpected error details", e);
         }
     }
 

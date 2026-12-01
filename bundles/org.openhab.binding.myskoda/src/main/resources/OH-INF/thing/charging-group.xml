@@ -36,14 +36,14 @@
 	</channel-group-type>
 
 	<channel-type id="state-of-charge">
-		<item-type>Number:Dimensionless</item-type>
+		<item-type unitHint="%">Number:Dimensionless</item-type>
 		<label>State of Charge</label>
 		<category>Battery</category>
 		<tags>
 			<tag>Measurement</tag>
 			<tag>Energy</tag>
 		</tags>
-		<state pattern="%.0f %unit%" readOnly="true"/>
+		<state pattern="%.0f %%" readOnly="true"/>
 	</channel-type>
 	<channel-type id="remaining-range">
 		<item-type>Number:Length</item-type>
@@ -164,7 +164,7 @@
 		<state pattern="%1$tH:%1$tM %1$td.%1$tm.%1$tY" readOnly="true"/>
 	</channel-type>
 	<channel-type id="target-state-of-charge">
-		<item-type>Number:Dimensionless</item-type>
+		<item-type unitHint="%">Number:Dimensionless</item-type>
 		<label>Target State of Charge</label>
 		<description>Charging limit. Vehicles typically accept values between 50 and 100 % in steps of 10.</description>
 		<category>Battery</category>
@@ -172,13 +172,13 @@
 			<tag>Setpoint</tag>
 			<tag>Level</tag>
 		</tags>
-		<state pattern="%.0f %unit%" min="50" max="100" step="10"/>
+		<state pattern="%.0f %%" min="50" max="100" step="10"/>
 	</channel-type>
 	<channel-type id="battery-care-mode-target" advanced="true">
-		<item-type>Number:Dimensionless</item-type>
+		<item-type unitHint="%">Number:Dimensionless</item-type>
 		<label>Battery Care Mode Target</label>
 		<category>Battery</category>
-		<state pattern="%.0f %unit%" readOnly="true"/>
+		<state pattern="%.0f %%" readOnly="true"/>
 	</channel-type>
 	<channel-type id="preferred-charge-mode" advanced="true">
 		<item-type>String</item-type>
