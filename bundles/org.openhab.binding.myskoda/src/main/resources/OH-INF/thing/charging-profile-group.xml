@@ -55,7 +55,7 @@
 		<category>Battery</category>
 		<tags>
 			<tag>Setpoint</tag>
-			<tag>Energy</tag>
+			<tag>Level</tag>
 		</tags>
 		<state pattern="%.0f %unit%" min="50" max="100" step="10"/>
 	</channel-type>
@@ -63,6 +63,10 @@
 		<item-type>String</item-type>
 		<label>Profile Max AC Charge Current</label>
 		<description>Charge current used when charging starts at this profile's location.</description>
+		<tags>
+			<tag>Control</tag>
+			<tag>Current</tag>
+		</tags>
 		<state>
 			<options>
 				<option value="REDUCED">Reduced</option>
@@ -73,6 +77,10 @@
 	<channel-type id="profile-auto-unlock-plug" advanced="true">
 		<item-type>String</item-type>
 		<label>Profile Auto Unlock Plug When Charged</label>
+		<tags>
+			<tag>Control</tag>
+			<tag>Mode</tag>
+		</tags>
 		<state>
 			<options>
 				<option value="PERMANENT">Permanent</option>
@@ -85,12 +93,20 @@
 		<label>Minimum State of Charge Enabled</label>
 		<description>Charge immediately, regardless of the profile's timers, while the battery is below the minimum state of
 			charge.</description>
+		<tags>
+			<tag>Control</tag>
+			<tag>Enabled</tag>
+		</tags>
 	</channel-type>
 	<channel-type id="min-state-of-charge" advanced="true">
 		<item-type>Number:Dimensionless</item-type>
 		<label>Minimum State of Charge</label>
 		<description>Battery level below which charging starts immediately, if enabled.</description>
 		<category>Battery</category>
+		<tags>
+			<tag>Setpoint</tag>
+			<tag>Level</tag>
+		</tags>
 		<state pattern="%.0f %unit%" min="0" max="100"/>
 	</channel-type>
 	<channel-type id="profile-timers" advanced="true">

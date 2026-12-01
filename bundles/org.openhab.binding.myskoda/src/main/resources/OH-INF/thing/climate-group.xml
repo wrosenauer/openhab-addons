@@ -14,8 +14,12 @@
 			<channel id="without-external-power" typeId="without-external-power"/>
 			<channel id="at-unlock" typeId="at-unlock"/>
 			<channel id="window-heating-enabled" typeId="window-heating-enabled"/>
-			<channel id="window-heating-front" typeId="window-heating-side"/>
-			<channel id="window-heating-rear" typeId="window-heating-side"/>
+			<channel id="window-heating-front" typeId="window-heating-side">
+				<label>Front Window Heating</label>
+			</channel>
+			<channel id="window-heating-rear" typeId="window-heating-side">
+				<label>Rear Window Heating</label>
+			</channel>
 			<channel id="air-conditioning-switch" typeId="air-conditioning-switch"/>
 			<channel id="last-updated" typeId="climate-last-updated"/>
 		</channels>
@@ -63,6 +67,10 @@
 		<label>Air Conditioning Without External Power</label>
 		<description>Whether air conditioning may run without the vehicle being connected to external power. Sent with the
 			next air conditioning start.</description>
+		<tags>
+			<tag>Control</tag>
+			<tag>Airconditioning</tag>
+		</tags>
 	</channel-type>
 	<channel-type id="at-unlock" advanced="true">
 		<item-type>Switch</item-type>

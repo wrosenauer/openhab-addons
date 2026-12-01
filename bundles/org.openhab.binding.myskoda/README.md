@@ -223,7 +223,7 @@ Only reported for battery-electric and plug-in hybrid vehicles.
 | `estimated-reach-target-temperature-at` | DateTime | Estimated time the target temperature is reached. |
 | `without-external-power` | Switch | Whether the air conditioning may run without external power, sent with the next air conditioning start. |
 | `at-unlock` | Switch | Whether the air conditioning starts when the vehicle is unlocked (read-only). |
-| `window-heating-enabled`, `window-heating-front`, `window-heating-rear` | various | Window heating state (read-only). |
+| `window-heating-enabled`, `window-heating-front`, `window-heating-rear` | various | Window heating state (read-only). The front and rear channels were both labelled "Window Heating" before the 2026-12-01 version. |
 | `air-conditioning-switch` | Switch | Start/stop the air conditioning using `target-temperature`. |
 | `last-updated` | DateTime | When climate status was last reported. |
 
@@ -319,6 +319,59 @@ Location    MySkoda_Location          "Location"              { channel="myskoda
 | `chargingProfile` channels are `UNDEF`, changes are rejected | The vehicle is not at a saved charging location, or no profile matches the `chargingProfile` parameter. Set the parameter to the profile's name as shown in the app (or its id). |
 | `target-state-of-charge` is rejected                           | Most vehicles only accept 50 to 100 % in steps of 10; the log lists the values the vehicle accepts.                                                        |
 
+## FAQ
+
+### The charging limit shows only a value, without a control
+
+The Main UI chooses the default widget of an item from its type and semantic tags. A `Setpoint`
+only gets a control automatically for some combinations: a plain `Number` item (input field),
+`Number:Temperature` or the property `Temperature` (stepper), and the properties `Level`,
+`ColorTemperature` or `SoundVolume` (slider). The charge limits (`charging#target-state-of-charge`,
+`chargingProfile#target-state-of-charge` and `chargingProfile#min-state-of-charge`) are therefore
+tagged `Setpoint` + `Level` and are shown as a slider.
+
+Items created before the 2026-12-01 version are tagged `Setpoint` + `Energy` and keep these tags,
+because openHAB never changes the tags of an item that already has a semantic class (see the next
+question). Either change the property of the item from `Energy` to `Level` in its semantic class
+settings, or set the widget yourself. In the item's **Add Metadata → Default Standalone Widget**,
+enter:
+
+```yaml
+value: oh-stepper-card
+config:
+  min: 50
+  max: 100
+  step: 10
+  buttonsOnly: false
+```
+
+Use `oh-stepper-item` (or `oh-slider-item`) in **Default List Item Widget** for the item's row in
+the location and equipment cards.
+
+### An item does not get the new semantic tags of its channel
+
+openHAB copies a channel's tags to an item when the item is linked, but only if the item has no
+semantic class (`Point`) yet, and it never updates them afterwards. When a new binding version
+changes the tags of a channel, items that already have a class keep their old tags: change the
+semantic class in the item settings, or remove its semantic tags and restart openHAB, which then
+adds the channel's current tags. Unlinking and linking the item again does not help, because
+removing a link only removes the channel's *current* tags.
+
+### Is a setting read-only on purpose?
+
+Check the item in the REST API (Developer Tools → API Explorer, `GET /rest/items/{itemName}`).
+`stateDescription.readOnly` is `true` when the binding made the channel read-only because the
+vehicle does not support changing it (see [Unsupported Data and Operations](#unsupported-data-and-operations)).
+If it is `false`, the binding accepts commands and only the widget is missing (see above).
+
+### When did the vehicle last report its data?
+
+Each channel group has a `last-updated` channel with the time the **vehicle** last reported that
+part, e.g. `status#last-updated`. These channels are advanced, so tick "Show advanced" in the
+thing's channel list to see them. They show when the vehicle sent the data, usually when it was
+parked or locked, not when the binding last polled - while the vehicle sleeps, they can be hours
+or days old.
+
 ## Upgrading
 
 The binding has not been released as part of openHAB yet, so there are no version numbers; the
@@ -331,6 +384,16 @@ dates below refer to the entries in the [changelog](#changelog).
 - The auxiliary heating's `start-mode` and `auxiliary-target-temperature` become read-only if
   your vehicle does not support them. Before, the binding always sent them, which the API now
   rejects for such vehicles - so the auxiliary heating did not start at all.
+- **Semantic tags of writable channels are repaired and completed.** The channel refresh of the
+  2026-09-26 version removed all tags from the channels it refreshed (`target-state-of-charge`,
+  `preferred-charge-mode`, `target-temperature`, `without-external-power`, `start-mode`,
+  `duration`, `auxiliary-target-temperature`) instead of updating them, and several writable
+  charging profile settings never had tags. Existing `vehicle` things get the tags on the first
+  start after the update. Items linked to these channels that have no semantic class yet get the
+  new tags after the next restart of openHAB; items that already have one keep it (see
+  [FAQ](#an-item-does-not-get-the-new-semantic-tags-of-its-channel)).
+- The charge limits are now tagged `Setpoint` + `Level` instead of `Setpoint` + `Energy`, so the
+  Main UI shows a slider (see [FAQ](#the-charging-limit-shows-only-a-value-without-a-control)).
 
 ### From the 2026-09-26 Version
 
@@ -358,8 +421,8 @@ are not affected.
   linked to such a channel keep an orphaned link that you can delete; they never received data
   for that vehicle anyway.
 - **Channels that became writable** (`target-state-of-charge`, `preferred-charge-mode`,
-  `without-external-power`, `start-mode`) are refreshed automatically, including their new
-  semantic tags (e.g. `target-state-of-charge` is now a `Setpoint`). **Items you already linked
+  `without-external-power`, `start-mode`) are refreshed automatically. Their new semantic tags
+  were lost in this refresh and are only restored by the 2026-12-01 version (e.g. `target-state-of-charge` is now a `Setpoint`). **Items you already linked
   to them keep their old semantic tags**, though - openHAB copies the tags when an item is created
   and never updates them. The Main UI decides by these tags whether it shows a control or just the
   value, so change the semantic class of such items to `Setpoint` (charging limit) or `Control`
@@ -391,6 +454,16 @@ are not affected.
   vehicle lists them, and makes the `start-mode` and `auxiliary-target-temperature` channels
   read-only otherwise.
 - New charging state `CHARGING_ERROR` and new channel `charging-error-reason` with its cause.
+- Writable channels get semantic tags: `Control` for the charging profile's maximum charge current,
+  plug auto-unlock and minimum state of charge switch, "without external power" and the auxiliary
+  heating start mode, `Setpoint` for the minimum state of charge and the auxiliary heating
+  duration. The charge limits are tagged `Setpoint` + `Level` instead of `Setpoint` + `Energy`, so
+  the Main UI shows a slider for them.
+- Fix: the channel refresh of the 2026-09-26 version removed the semantic tags of the channels it
+  refreshed on existing things; they are restored.
+- The front and rear window heating channels are labelled "Front Window Heating" and "Rear Window
+  Heating" instead of both "Window Heating".
+- New FAQ section in the README.
 
 ### 2026-10-14
 

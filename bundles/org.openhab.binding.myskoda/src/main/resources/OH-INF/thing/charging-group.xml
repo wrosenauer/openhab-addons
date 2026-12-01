@@ -170,7 +170,7 @@
 		<category>Battery</category>
 		<tags>
 			<tag>Setpoint</tag>
-			<tag>Energy</tag>
+			<tag>Level</tag>
 		</tags>
 		<state pattern="%.0f %unit%" min="50" max="100" step="10"/>
 	</channel-type>
