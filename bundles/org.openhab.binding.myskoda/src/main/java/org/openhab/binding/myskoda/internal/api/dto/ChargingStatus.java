@@ -28,6 +28,7 @@ public class ChargingStatus {
     public @Nullable Integer remainingTimeToFullyChargedInMinutes;
     public String fullyChargedAt = "";
     public String state = "";
+    public String chargingErrorReason = "";
     public String chargeType = "";
     public String plugConnectionState = "";
     public String plugLockState = "";

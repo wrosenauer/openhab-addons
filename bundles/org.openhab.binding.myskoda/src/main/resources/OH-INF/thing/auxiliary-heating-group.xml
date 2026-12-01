@@ -39,7 +39,9 @@
 	<channel-type id="auxiliary-start-mode" advanced="true">
 		<item-type>String</item-type>
 		<label>Auxiliary Start Mode</label>
-		<description>Mode the auxiliary heating starts in. Sent with the next auxiliary heating start.</description>
+		<description>Mode the auxiliary heating starts in. Sent with the next auxiliary heating start, if the vehicle can
+			choose
+			the start mode.</description>
 		<state>
 			<options>
 				<option value="HEATING">Heating</option>

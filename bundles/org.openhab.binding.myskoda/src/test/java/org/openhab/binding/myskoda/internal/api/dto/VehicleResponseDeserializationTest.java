@@ -74,6 +74,7 @@ class VehicleResponseDeserializationTest {
         assertThat(vehicle.operations, notNullValue());
         assertThat(vehicle.operations.size(), is(6));
         assertThat(vehicle.operations.get(0).name, is("startCharging"));
+        assertThat(vehicle.operations.get(0).vehicleDependentParameters, is(List.of()));
 
         assertThat(vehicle.chargingProfiles, notNullValue());
         assertThat(vehicle.chargingProfiles.profiles.size(), is(2));
@@ -93,6 +94,26 @@ class VehicleResponseDeserializationTest {
         assertThat(response.errors, notNullValue());
         assertThat(response.errors.size(), is(1));
         assertThat(response.errors.get(0).type, is("FUEL_STATUS_UNSUPPORTED"));
+    }
+
+    @Test
+    void deserializesApi120Additions() {
+        VehicleResponse response = gson.fromJson("""
+                {"vehicle": {"vin": "TMBJB9NY5RF999999",
+                  "charging": {"status": {"state": "CHARGING_ERROR", "chargingErrorReason": "NO_GRID_VOLTAGE"}},
+                  "operations": [
+                    {"name": "startAuxiliaryHeating", "vehicleDependentParameters": [{"name": "startMode"}]},
+                    {"name": "stopAuxiliaryHeating"}
+                  ]}}
+                """, VehicleResponse.class);
+
+        Vehicle vehicle = response.vehicle;
+        assertThat(vehicle, notNullValue());
+        assertThat(vehicle.charging.status.state, is("CHARGING_ERROR"));
+        assertThat(vehicle.charging.status.chargingErrorReason, is("NO_GRID_VOLTAGE"));
+        assertThat(vehicle.operations.get(0).vehicleDependentParameters.get(0).name, is("startMode"));
+        // not reported before API 1.2.0
+        assertThat(vehicle.operations.get(1).vehicleDependentParameters, is((List<VehicleDependentParameter>) null));
     }
 
     private String readFixture(String name) throws IOException {

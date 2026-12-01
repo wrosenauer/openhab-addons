@@ -78,6 +78,15 @@
 			</update-channel>
 		</instruction-set>
 
+		<instruction-set targetVersion="5">
+			<add-channel id="charging-error-reason" groupIds="charging">
+				<type>myskoda:charging-error-reason</type>
+			</add-channel>
+			<update-channel id="start-mode" groupIds="auxiliaryHeating">
+				<type>myskoda:auxiliary-start-mode</type>
+			</update-channel>
+		</instruction-set>
+
 	</thing-type>
 
 </update:update-descriptions>

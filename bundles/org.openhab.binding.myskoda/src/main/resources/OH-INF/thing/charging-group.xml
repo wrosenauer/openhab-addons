@@ -15,6 +15,7 @@
 			<channel id="state-of-charge" typeId="state-of-charge"/>
 			<channel id="remaining-range" typeId="remaining-range"/>
 			<channel id="charging-state" typeId="charging-state"/>
+			<channel id="charging-error-reason" typeId="charging-error-reason"/>
 			<channel id="charge-type" typeId="charge-type"/>
 			<channel id="plug-connection-state" typeId="plug-connection-state"/>
 			<channel id="plug-lock-state" typeId="plug-lock-state"/>
@@ -65,6 +66,38 @@
 				<option value="READY_FOR_CHARGING">Ready for charging</option>
 				<option value="DISCHARGING">Discharging</option>
 				<option value="CHARGING_INTERRUPTED">Charging interrupted</option>
+				<option value="CHARGING_ERROR">Charging error</option>
+			</options>
+		</state>
+	</channel-type>
+	<channel-type id="charging-error-reason">
+		<item-type>String</item-type>
+		<label>Charging Error Reason</label>
+		<description>Cause of the charging error the vehicle reports. Only set while the charging state is a charging error.</description>
+		<tags>
+			<tag>Status</tag>
+			<tag>Energy</tag>
+		</tags>
+		<state readOnly="true">
+			<options>
+				<option value="OFF">Off</option>
+				<option value="CHARGING_TO_DEPARTURE_TIME_FINISHED">Charging to departure time finished</option>
+				<option value="IMMEDIATELY_CHARGING_FINISHED">Immediately charging finished</option>
+				<option value="OPTIMISED_CHARGING_FINISHED">Optimised charging finished</option>
+				<option value="CHARGING_TO_DEPARTURE_TIME_ACTIVE">Charging to departure time active</option>
+				<option value="IMMEDIATELY_CHARGING_ACTIVE">Immediately charging active</option>
+				<option value="OPTIMISED_CHARGING_ACTIVE">Optimised charging active</option>
+				<option value="CHARGING_TO_DEPARTURE_TIME_WAITING">Charging to departure time waiting</option>
+				<option value="OPTIMISED_CHARGING_WAITING">Optimised charging waiting</option>
+				<option value="NO_GRID_VOLTAGE">No grid voltage</option>
+				<option value="ERROR_LOCK">Plug lock error</option>
+				<option value="ERROR_CHARGING_SYSTEM">Charging system error</option>
+				<option value="INITIALIZATION_CHARGING_COMMUNICATION">Initialization charging communication</option>
+				<option value="IMMEDIATELY_OPTIMISED_CHARGING_ACTIVE">Immediately optimised charging active</option>
+				<option value="IMMEDIATELY_OPTIMISED_CHARGING_FINISHED">Immediately optimised charging finished</option>
+				<option value="EMERGENCY_CHARGING">Emergency charging</option>
+				<option value="CHARGING_INTERRUPT_BY_USER">Charging interrupted by user</option>
+				<option value="PLUG_RELEASABLE">Plug releasable</option>
 			</options>
 		</state>
 	</channel-type>
