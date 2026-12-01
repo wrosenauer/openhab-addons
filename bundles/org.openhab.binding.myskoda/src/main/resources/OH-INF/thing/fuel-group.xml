@@ -68,15 +68,15 @@
 		</state>
 	</channel-type>
 	<channel-type id="engine-state-of-charge" advanced="true">
-		<item-type>Number:Dimensionless</item-type>
+		<item-type unitHint="%">Number:Dimensionless</item-type>
 		<label>Engine State of Charge</label>
 		<category>Battery</category>
-		<state pattern="%.0f %unit%" readOnly="true"/>
+		<state pattern="%.0f %%" readOnly="true"/>
 	</channel-type>
 	<channel-type id="engine-fuel-level" advanced="true">
-		<item-type>Number:Dimensionless</item-type>
+		<item-type unitHint="%">Number:Dimensionless</item-type>
 		<label>Engine Fuel Level</label>
-		<state pattern="%.0f %unit%" readOnly="true"/>
+		<state pattern="%.0f %%" readOnly="true"/>
 	</channel-type>
 	<channel-type id="engine-range">
 		<item-type>Number:Length</item-type>

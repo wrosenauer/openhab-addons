@@ -112,6 +112,21 @@ class MySkodaApiClientTest {
                 () -> client.getVehicle(VIN));
 
         assertThat(exception.isExpired(), is(true));
+        assertThat(exception.isKeyRejected(), is(true));
+    }
+
+    @Test
+    void mapsRevokedApiKeyTo401AsRejected() {
+        when(contentResponseMock.getStatus()).thenReturn(401);
+        when(contentResponseMock.getContentAsString()).thenReturn(
+                "{\"type\":\"about:blank\",\"title\":\"Unauthorized\",\"status\":401,\"detail\":\"invalid key\"}");
+        when(contentResponseMock.getHeaders()).thenReturn(new HttpFields());
+
+        MySkodaAuthException exception = org.junit.jupiter.api.Assertions.assertThrows(MySkodaAuthException.class,
+                () -> client.getVehicle(VIN));
+
+        assertThat(exception.isKeyRejected(), is(true));
+        assertThat(exception.isExpired(), is(false));
     }
 
     @Test
@@ -125,6 +140,7 @@ class MySkodaApiClientTest {
                 () -> client.getVehicle(VIN));
 
         assertThat(exception.isExpired(), is(false));
+        assertThat(exception.isKeyRejected(), is(false));
     }
 
     @Test

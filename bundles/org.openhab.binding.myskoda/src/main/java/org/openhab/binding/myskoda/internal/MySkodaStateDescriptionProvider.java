@@ -21,7 +21,9 @@ import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.core.events.EventPublisher;
 import org.openhab.core.thing.Channel;
 import org.openhab.core.thing.ChannelUID;
+import org.openhab.core.thing.ThingUID;
 import org.openhab.core.thing.binding.BaseDynamicStateDescriptionProvider;
+import org.openhab.core.thing.events.ThingEventFactory;
 import org.openhab.core.thing.i18n.ChannelTypeI18nLocalizationService;
 import org.openhab.core.thing.link.ItemChannelLinkRegistry;
 import org.openhab.core.thing.type.DynamicStateDescriptionProvider;
@@ -53,12 +55,29 @@ public class MySkodaStateDescriptionProvider extends BaseDynamicStateDescription
         this.channelTypeI18nLocalizationService = channelTypeI18nLocalizationService;
     }
 
+    /**
+     * Make a channel read-only, or writable again, and tell listeners such as the UI about the
+     * change.
+     */
     public void setReadOnly(ChannelUID channelUID, boolean readOnly) {
-        if (readOnly) {
-            readOnlyChannels.add(channelUID);
-        } else {
-            readOnlyChannels.remove(channelUID);
+        boolean changed = readOnly ? readOnlyChannels.add(channelUID) : readOnlyChannels.remove(channelUID);
+        if (changed) {
+            ItemChannelLinkRegistry linkRegistry = itemChannelLinkRegistry;
+            Set<String> linkedItems = linkRegistry != null ? linkRegistry.getLinkedItemNames(channelUID) : Set.of();
+            postEvent(ThingEventFactory.createChannelDescriptionChangedEvent(channelUID, linkedItems,
+                    StateDescriptionFragmentBuilder.create().withReadOnly(readOnly).build(),
+                    StateDescriptionFragmentBuilder.create().withReadOnly(!readOnly).build()));
         }
+    }
+
+    /**
+     * Forget the read-only flags, options and patterns of a thing's channels, e.g. when its handler
+     * is disposed, so a thing created again with the same UID starts from the channel types.
+     */
+    public void removeChannelsOfThing(ThingUID thingUID) {
+        readOnlyChannels.removeIf(channelUID -> thingUID.equals(channelUID.getThingUID()));
+        channelOptionsMap.keySet().removeIf(channelUID -> thingUID.equals(channelUID.getThingUID()));
+        channelPatternMap.keySet().removeIf(channelUID -> thingUID.equals(channelUID.getThingUID()));
     }
 
     @Override

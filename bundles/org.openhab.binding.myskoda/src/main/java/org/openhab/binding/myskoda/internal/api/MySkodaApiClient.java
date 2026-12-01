@@ -64,11 +64,11 @@ public class MySkodaApiClient {
     private final Logger logger = LoggerFactory.getLogger(MySkodaApiClient.class);
     private final HttpClient httpClient;
     private final Map<String, MySkodaRateLimiter> rateLimiters = new ConcurrentHashMap<>();
-    private final Gson gson = new Gson();
+    private final Gson gson = MySkodaGson.get();
 
     private final String baseUrl;
-    private String apiKey;
-    private @Nullable String apiKeyExpiresAt;
+    private volatile String apiKey;
+    private volatile @Nullable String apiKeyExpiresAt;
 
     /**
      * @param httpClient a client prepared with {@link #prepareHttpClient(HttpClient)}
@@ -94,8 +94,15 @@ public class MySkodaApiClient {
         httpClient.getProtocolHandlers().remove(WWWAuthenticationProtocolHandler.NAME);
     }
 
+    /**
+     * Use another API key. The per-vehicle rate limits are kept, since the quota belongs to the
+     * vehicle, not to the key.
+     */
     public void setApiKey(String apiKey) {
-        this.apiKey = apiKey;
+        if (!apiKey.equals(this.apiKey)) {
+            this.apiKey = apiKey;
+            apiKeyExpiresAt = null;
+        }
     }
 
     /**
@@ -233,7 +240,7 @@ public class MySkodaApiClient {
         // 401 and 403 responses do not consume quota, but every other error response does and carries
         // the RateLimit-* headers as well
         if (status == 401 || (status == 403 && !problem.type.endsWith(PROBLEM_OPERATION_NOT_AUTHORIZED))) {
-            throw new MySkodaAuthException(message, problem.type.endsWith(PROBLEM_API_KEY_EXPIRED));
+            throw new MySkodaAuthException(message, status == 401, problem.type.endsWith(PROBLEM_API_KEY_EXPIRED));
         }
         if (status == 429 && !problem.type.endsWith(PROBLEM_VEHICLE_NOT_ACCEPTING_REQUESTS)) {
             throw new MySkodaRateLimitException(message, rateLimiter.onRateLimited(response.getHeaders()));

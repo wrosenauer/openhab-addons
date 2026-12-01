@@ -14,8 +14,12 @@ package org.openhab.binding.myskoda.internal;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
+import java.util.List;
 import java.util.Objects;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
@@ -24,10 +28,12 @@ import org.openhab.core.events.EventPublisher;
 import org.openhab.core.thing.Channel;
 import org.openhab.core.thing.ChannelUID;
 import org.openhab.core.thing.binding.builder.ChannelBuilder;
+import org.openhab.core.thing.events.ChannelDescriptionChangedEvent;
 import org.openhab.core.thing.i18n.ChannelTypeI18nLocalizationService;
 import org.openhab.core.thing.link.ItemChannelLinkRegistry;
 import org.openhab.core.types.StateDescription;
 import org.openhab.core.types.StateDescriptionFragmentBuilder;
+import org.openhab.core.types.StateOption;
 
 /**
  * Tests for {@link MySkodaStateDescriptionProvider}.
@@ -37,9 +43,9 @@ import org.openhab.core.types.StateDescriptionFragmentBuilder;
 @NonNullByDefault
 class MySkodaStateDescriptionProviderTest {
 
-    private final MySkodaStateDescriptionProvider provider = new MySkodaStateDescriptionProvider(
-            mock(EventPublisher.class), mock(ItemChannelLinkRegistry.class),
-            mock(ChannelTypeI18nLocalizationService.class));
+    private final EventPublisher eventPublisher = mock(EventPublisher.class);
+    private final MySkodaStateDescriptionProvider provider = new MySkodaStateDescriptionProvider(eventPublisher,
+            mock(ItemChannelLinkRegistry.class), mock(ChannelTypeI18nLocalizationService.class));
     private final Channel channel = ChannelBuilder
             .create(new ChannelUID("myskoda:vehicle:home:mycar:charging#target-state-of-charge"), "Number").build();
     private final StateDescription original = Objects.requireNonNull(StateDescriptionFragmentBuilder.create()
@@ -61,5 +67,27 @@ class MySkodaStateDescriptionProviderTest {
 
         StateDescription description = provider.getStateDescription(channel, original, null);
         assertThat(description == null || !description.isReadOnly(), is(true));
+    }
+
+    @Test
+    void announcesOnlyChangesOfTheReadOnlyFlag() {
+        provider.setReadOnly(channel.getUID(), true);
+        provider.setReadOnly(channel.getUID(), true);
+        provider.setReadOnly(channel.getUID(), false);
+        provider.setReadOnly(channel.getUID(), false);
+
+        verify(eventPublisher, times(2)).post(any(ChannelDescriptionChangedEvent.class));
+    }
+
+    @Test
+    void forgetsTheChannelsOfARemovedThing() {
+        provider.setReadOnly(channel.getUID(), true);
+        provider.setStateOptions(channel.getUID(), List.of(new StateOption("TIMER", "Timer")));
+
+        provider.removeChannelsOfThing(channel.getUID().getThingUID());
+
+        StateDescription description = provider.getStateDescription(channel, original, null);
+        assertThat(description == null || !description.isReadOnly(), is(true));
+        assertThat(description == null || description.getOptions().isEmpty(), is(true));
     }
 }

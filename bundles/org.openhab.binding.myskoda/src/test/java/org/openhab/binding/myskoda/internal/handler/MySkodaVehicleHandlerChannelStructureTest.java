@@ -178,6 +178,37 @@ class MySkodaVehicleHandlerChannelStructureTest {
     }
 
     @Test
+    void keepsAGroupThatWasReportedBeforeUnlessItIsUnsupported() {
+        handler.updateChannelStructure(vehicle(), response.errors);
+
+        // parking position missing without an error, with an unknown error, then reported as unsupported
+        Vehicle vehicle = vehicle();
+        vehicle.parkingPosition = null;
+        handler.updateChannelStructure(vehicle, List.of());
+        assertThat(groups(), hasItem(GROUP_POSITION));
+
+        handler.updateChannelStructure(vehicle, List.of(error("PARKING_POSITION_SOMETHING_NEW")));
+        assertThat(groups(), hasItem(GROUP_POSITION));
+
+        handler.updateChannelStructure(vehicle, List.of(error("PARKING_POSITION_UNSUPPORTED")));
+        assertThat(groups(), not(hasItem(GROUP_POSITION)));
+    }
+
+    @Test
+    void appliesAChangeThatCameWhileTheCallbackWasMissing() {
+        handler.setCallback(null);
+        Vehicle vehicle = vehicle();
+        vehicle.operations = List.of();
+        handler.updateChannelStructure(vehicle, response.errors);
+        assertThat(channelUIDs(), hasItem(uid(GROUP_CHARGING, CHANNEL_CHARGING)));
+
+        handler.setCallback(callback);
+        handler.updateChannelStructure(vehicle, response.errors);
+
+        assertThat(channelUIDs(), not(hasItem(uid(GROUP_CHARGING, CHANNEL_CHARGING))));
+    }
+
+    @Test
     void chargingProfilesErrorDoesNotProtectChargingGroup() {
         Vehicle vehicle = vehicle();
         vehicle.charging = null;

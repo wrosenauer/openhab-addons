@@ -18,6 +18,7 @@ import java.util.stream.Collectors;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
+import org.openhab.binding.myskoda.internal.api.MySkodaGson;
 import org.openhab.binding.myskoda.internal.api.dto.ChargingProfile;
 import org.openhab.binding.myskoda.internal.api.dto.ChargingProfiles;
 import org.openhab.binding.myskoda.internal.api.dto.ChargingTime;
@@ -40,7 +41,7 @@ import com.google.gson.JsonParseException;
 @NonNullByDefault
 final class ChargingProfileSupport {
 
-    private static final Gson GSON = new Gson();
+    private static final Gson GSON = MySkodaGson.get();
 
     private ChargingProfileSupport() {
     }

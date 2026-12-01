@@ -122,8 +122,9 @@ The binding adapts the `vehicle` thing to what the vehicle supports after the fi
 
 - a **channel group** is **removed** when the vehicle does not support its data, e.g. `fuel` for a
   battery-electric vehicle, `charging` and `chargingProfile` for a vehicle without a high-voltage
-  battery, or `auxiliaryHeating` for a vehicle without auxiliary heating. A group whose data is
-  only temporarily missing - reported by the API as disabled or unavailable - is kept;
+  battery, or `auxiliaryHeating` for a vehicle without auxiliary heating. The API says so with an
+  `*_UNSUPPORTED` error, or by never reporting the data. A group whose data the vehicle reported
+  before, or that the API reports as disabled or unavailable, is kept while the data is missing;
 - a start/stop switch (`charging-switch`, `air-conditioning-switch`, `auxiliary-heating-switch`,
   `active-ventilation-switch`) is **removed** from the thing when the vehicle supports neither
   starting nor stopping, e.g. the auxiliary heating switch of a vehicle without auxiliary heating;
@@ -297,9 +298,9 @@ Bridge myskoda:account:home "MySkoda Account" [ apiKey="xxxxxxxx-xxxx-xxxx-xxxx-
 ```java
 Switch      MySkoda_Locked            "Locked"                { channel="myskoda:vehicle:home:mycar:status#locked" }
 Number:Length MySkoda_Mileage         "Mileage [%.0f %unit%]" { channel="myskoda:vehicle:home:mycar:odometer#mileage" }
-Number:Dimensionless MySkoda_SoC      "State of Charge [%.0f %unit%]" { channel="myskoda:vehicle:home:mycar:charging#state-of-charge" }
-Number:Dimensionless MySkoda_Limit    "Charging Limit [%.0f %unit%]" { channel="myskoda:vehicle:home:mycar:charging#target-state-of-charge" }
-Number:Dimensionless MySkoda_HomeLimit "Home Charging Limit [%.0f %unit%]" { channel="myskoda:vehicle:home:mycar:chargingProfile#target-state-of-charge" }
+Number:Dimensionless MySkoda_SoC      "State of Charge [%.0f %%]" { channel="myskoda:vehicle:home:mycar:charging#state-of-charge" }
+Number:Dimensionless MySkoda_Limit    "Charging Limit [%.0f %%]" { channel="myskoda:vehicle:home:mycar:charging#target-state-of-charge" }
+Number:Dimensionless MySkoda_HomeLimit "Home Charging Limit [%.0f %%]" { channel="myskoda:vehicle:home:mycar:chargingProfile#target-state-of-charge" }
 Switch      MySkoda_Charging          "Charging"              { channel="myskoda:vehicle:home:mycar:charging#charging-switch" }
 Number:Temperature MySkoda_TargetTemp "Target Temperature [%.1f %unit%]" { channel="myskoda:vehicle:home:mycar:climate#target-temperature" }
 Switch      MySkoda_AirConditioning   "Air Conditioning"      { channel="myskoda:vehicle:home:mycar:climate#air-conditioning-switch" }
@@ -312,6 +313,8 @@ Location    MySkoda_Location          "Location"              { channel="myskoda
 |----------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Vehicle `OFFLINE`, "Authentication challenge without WWW-Authenticate header" (versions before 2026-10-14) | The API rejected the API key - it is invalid or expired. Create a new key in the app; update the binding to get a clear error message. |
 | Bridge `OFFLINE`, "API key has expired"                        | Create a new key in the MyŠkoda app and update the bridge's `apiKey`.                                                                                     |
+| Bridge `OFFLINE`, "API rejected the API key"                   | The key was revoked or is invalid. Create a new key in the MyŠkoda app and update the bridge's `apiKey`; the vehicles poll again right away. |
+| A percentage shows e.g. `0.8` or `1` instead of `80 %`         | The item uses the unit `ONE`. Give it the unit `%` (item metadata `unit`, or a label pattern such as `[%.0f %%]` in `.items` files). |
 | Vehicle `OFFLINE` with a configuration error after the first poll | The key does not cover this VIN (or is invalid). Check the VIN, or create a key that includes the vehicle.                                                |
 | Vehicle `OFFLINE`, rate limit message                          | The vehicle's hourly quota is used up. It comes back online by itself; increase `refreshInterval` or send fewer commands.                                    |
 | A command has no effect, warning in the log                    | The vehicle refused the operation (not supported, currently disabled, not authorized for your user, or temporarily not accepting requests). The log shows the reason. |
@@ -394,6 +397,12 @@ dates below refer to the entries in the [changelog](#changelog).
   [FAQ](#an-item-does-not-get-the-new-semantic-tags-of-its-channel)).
 - The charge limits are now tagged `Setpoint` + `Level` instead of `Setpoint` + `Energy`, so the
   Main UI shows a slider (see [FAQ](#the-charging-limit-shows-only-a-value-without-a-control)).
+- **Percentages:** `Number:Dimensionless` items without a `unit` (e.g. defined in `.items` files with
+  `%unit%` in the label) used the unit `ONE`, so 80 % was 0.8 and a command of 80 meant 8000 %.
+  Such items now use `%`. If rules compared these items with fractions such as `0.8`, compare with
+  `80 %` instead.
+- A revoked or invalid API key now takes the account bridge offline, like an expired one; the
+  bridge comes back online with the next successful request.
 
 ### From the 2026-09-26 Version
 
@@ -464,6 +473,24 @@ are not affected.
 - The front and rear window heating channels are labelled "Front Window Heating" and "Rear Window
   Heating" instead of both "Window Heating".
 - New FAQ section in the README.
+- Fix: a field the API sent as `null` could stop the polling of a vehicle for good, leaving the
+  thing online with frozen values. Such fields now keep their defaults, and an unexpected error
+  only fails the current poll.
+- Fix: percent channels used the unit `ONE` for items without a unit, showing 80 % as 0.8 and
+  turning a command of 80 into 8000 %. They now declare `%`.
+- A revoked or invalid API key takes the account bridge offline, not only an expired one. A
+  successful request brings the bridge back online, and vehicles held offline by the bridge poll
+  right away once it is online again instead of waiting for their next poll.
+- Changing the bridge configuration keeps the rate limits of the vehicles, so a running
+  `429 Too Many Requests` block is still honored.
+- A channel group is only removed when the API reports its data as unsupported, or never
+  reported it. Before, any other error or a single missing part removed the group until the next
+  poll, setting its items to `NULL` in between.
+- Read-only changes are announced to the UI, and the read-only flags and options of a removed
+  thing are forgotten. A channel structure change that could not be applied is applied on the
+  next poll.
+- `overall-doors-locked` and `mileage` are `UNDEF` instead of empty or `0 km` when the vehicle does
+  not report them.
 
 ### 2026-10-14
 
