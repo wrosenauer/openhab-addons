@@ -61,12 +61,12 @@
       "carCapturedTimestamp": "2026-06-01T12:00:00Z"
     },
     "operations": [
-      { "name": "startCharging" },
-      { "name": "stopCharging" },
-      { "name": "setChargingLimit" },
-      { "name": "updateChargingProfile" },
-      { "name": "startAirConditioning" },
-      { "name": "stopAirConditioning" }
+      { "name": "startCharging", "vehicleDependentParameters": [] },
+      { "name": "stopCharging", "vehicleDependentParameters": [] },
+      { "name": "setChargingLimit", "vehicleDependentParameters": [] },
+      { "name": "updateChargingProfile", "vehicleDependentParameters": [] },
+      { "name": "startAirConditioning", "vehicleDependentParameters": [] },
+      { "name": "stopAirConditioning", "vehicleDependentParameters": [] }
     ],
     "chargingProfiles": {
       "profiles": [

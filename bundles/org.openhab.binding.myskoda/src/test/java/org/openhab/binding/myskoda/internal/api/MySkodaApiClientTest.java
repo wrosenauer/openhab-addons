@@ -42,6 +42,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.openhab.binding.myskoda.internal.api.dto.TargetTemperature;
 import org.openhab.binding.myskoda.internal.api.dto.VehicleResponse;
 import org.openhab.binding.myskoda.internal.api.exception.MySkodaApiException;
 import org.openhab.binding.myskoda.internal.api.exception.MySkodaAuthException;
@@ -220,6 +221,28 @@ class MySkodaApiClientTest {
                 .newRequest("https://public.api.connect.skoda-auto.cz/api/v1/vehicles/" + VIN + "/charging/mode");
         verify(requestMock).method(HttpMethod.PUT);
         assertThat(sentBody(), is("{\"chargeMode\":\"TIMER\"}"));
+    }
+
+    @Test
+    void startAuxiliaryHeatingLeavesOutUnsupportedFields() throws Exception {
+        when(contentResponseMock.getStatus()).thenReturn(202);
+        when(contentResponseMock.getHeaders()).thenReturn(new HttpFields());
+
+        client.startAuxiliaryHeating(VIN, "1234", 600, null, null);
+
+        verify(requestMock).method(HttpMethod.POST);
+        assertThat(sentBody(), is("{\"spin\":\"1234\",\"durationInSeconds\":600}"));
+    }
+
+    @Test
+    void startAuxiliaryHeatingSendsSupportedFields() throws Exception {
+        when(contentResponseMock.getStatus()).thenReturn(202);
+        when(contentResponseMock.getHeaders()).thenReturn(new HttpFields());
+
+        client.startAuxiliaryHeating(VIN, "1234", 600, "VENTILATION", new TargetTemperature(22.5, "CELSIUS"));
+
+        assertThat(sentBody(), is(
+                "{\"targetTemperature\":{\"value\":22.5,\"unit\":\"CELSIUS\"},\"spin\":\"1234\",\"durationInSeconds\":600,\"startMode\":\"VENTILATION\"}"));
     }
 
     @Test

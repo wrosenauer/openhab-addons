@@ -84,6 +84,7 @@ public class MySkodaBindingConstants {
     public static final String CHANNEL_STATE_OF_CHARGE = "state-of-charge";
     public static final String CHANNEL_REMAINING_RANGE = "remaining-range";
     public static final String CHANNEL_CHARGING_STATE = "charging-state";
+    public static final String CHANNEL_CHARGING_ERROR_REASON = "charging-error-reason";
     public static final String CHANNEL_CHARGE_TYPE = "charge-type";
     public static final String CHANNEL_PLUG_CONNECTION_STATE = "plug-connection-state";
     public static final String CHANNEL_PLUG_LOCK_STATE = "plug-lock-state";
@@ -146,6 +147,10 @@ public class MySkodaBindingConstants {
     public static final String OPERATION_STOP_AUXILIARY_HEATING = "stopAuxiliaryHeating";
     public static final String OPERATION_START_ACTIVE_VENTILATION = "startActiveVentilation";
     public static final String OPERATION_STOP_ACTIVE_VENTILATION = "stopActiveVentilation";
+
+    // request body fields whose support depends on the vehicle (vehicleDependentParameters)
+    public static final String PARAMETER_TARGET_TEMPERATURE = "targetTemperature";
+    public static final String PARAMETER_START_MODE = "startMode";
 
     // shared "last updated" channel id used in status/odometer/fuel/charging/climate groups
     public static final String CHANNEL_LAST_UPDATED = "last-updated";

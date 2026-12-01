@@ -41,7 +41,9 @@ import org.mockito.quality.Strictness;
 import org.openhab.binding.myskoda.internal.MySkodaStateDescriptionProvider;
 import org.openhab.binding.myskoda.internal.api.dto.FuelStatus;
 import org.openhab.binding.myskoda.internal.api.dto.Vehicle;
+import org.openhab.binding.myskoda.internal.api.dto.VehicleDependentParameter;
 import org.openhab.binding.myskoda.internal.api.dto.VehicleError;
+import org.openhab.binding.myskoda.internal.api.dto.VehicleOperation;
 import org.openhab.binding.myskoda.internal.api.dto.VehicleResponse;
 import org.openhab.core.thing.Channel;
 import org.openhab.core.thing.ChannelGroupUID;
@@ -130,6 +132,34 @@ class MySkodaVehicleHandlerChannelStructureTest {
     }
 
     @Test
+    void makesUnsupportedVehicleDependentParametersReadOnly() {
+        Vehicle vehicle = vehicle();
+        vehicle.operations = List.of(operation(OPERATION_START_AUXILIARY_HEATING, PARAMETER_START_MODE),
+                operation(OPERATION_STOP_AUXILIARY_HEATING));
+
+        handler.updateChannelStructure(vehicle, response.errors);
+
+        verify(stateDescriptionProvider).setReadOnly(uid(GROUP_AUXILIARY_HEATING, CHANNEL_AUXILIARY_START_MODE), false);
+        verify(stateDescriptionProvider).setReadOnly(uid(GROUP_AUXILIARY_HEATING, CHANNEL_AUXILIARY_DURATION), false);
+        verify(stateDescriptionProvider).setReadOnly(uid(GROUP_AUXILIARY_HEATING, CHANNEL_AUXILIARY_TARGET_TEMPERATURE),
+                true);
+    }
+
+    @Test
+    void keepsVehicleDependentParametersWritableWhenNotReported() {
+        Vehicle vehicle = vehicle();
+        VehicleOperation start = operation(OPERATION_START_AUXILIARY_HEATING);
+        start.vehicleDependentParameters = null;
+        vehicle.operations = List.of(start);
+
+        handler.updateChannelStructure(vehicle, response.errors);
+
+        verify(stateDescriptionProvider).setReadOnly(uid(GROUP_AUXILIARY_HEATING, CHANNEL_AUXILIARY_START_MODE), false);
+        verify(stateDescriptionProvider).setReadOnly(uid(GROUP_AUXILIARY_HEATING, CHANNEL_AUXILIARY_TARGET_TEMPERATURE),
+                false);
+    }
+
+    @Test
     void keepsTemporarilyMissingGroupsAndRestoresSupportedOnes() {
         handler.updateChannelStructure(vehicle(), response.errors);
 
@@ -160,6 +190,19 @@ class MySkodaVehicleHandlerChannelStructureTest {
 
     private Vehicle vehicle() {
         return Objects.requireNonNull(response.vehicle);
+    }
+
+    private static VehicleOperation operation(String name, String... parameters) {
+        VehicleOperation operation = new VehicleOperation();
+        operation.name = name;
+        List<VehicleDependentParameter> list = new ArrayList<>();
+        for (String parameterName : parameters) {
+            VehicleDependentParameter parameter = new VehicleDependentParameter();
+            parameter.name = parameterName;
+            list.add(parameter);
+        }
+        operation.vehicleDependentParameters = list;
+        return operation;
     }
 
     private static VehicleError error(String type) {

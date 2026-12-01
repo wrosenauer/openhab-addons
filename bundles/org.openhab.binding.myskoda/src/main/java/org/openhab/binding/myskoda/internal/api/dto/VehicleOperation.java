@@ -12,11 +12,17 @@
  */
 package org.openhab.binding.myskoda.internal.api.dto;
 
+import java.util.List;
+
 import org.eclipse.jdt.annotation.NonNullByDefault;
+import org.eclipse.jdt.annotation.Nullable;
 
 /**
  * The {@link VehicleOperation} dto names a remote operation the vehicle supports. The name matches
  * the {@code operationId} of the corresponding API endpoint, e.g. {@code startCharging}.
+ * <p>
+ * Since API 1.2.0 it also lists the request body fields of the operation that depend on the vehicle
+ * and that the vehicle supports. The list is null if the API did not report it (before 1.2.0).
  *
  * @author Wolfgang Rosenauer - Initial contribution
  */
@@ -24,4 +30,5 @@ import org.eclipse.jdt.annotation.NonNullByDefault;
 public class VehicleOperation {
 
     public String name = "";
+    public @Nullable List<VehicleDependentParameter> vehicleDependentParameters;
 }

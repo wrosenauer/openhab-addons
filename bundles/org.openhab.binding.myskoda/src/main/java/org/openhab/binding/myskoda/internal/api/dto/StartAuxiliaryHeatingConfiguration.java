@@ -18,6 +18,8 @@ import org.eclipse.jdt.annotation.Nullable;
 /**
  * The {@link StartAuxiliaryHeatingConfiguration} dto is the request body of
  * {@code POST /auxiliary-heating/start}. The vehicle's security PIN ({@code spin}) is required.
+ * {@code targetTemperature} and {@code startMode} may only be sent when the vehicle lists them as
+ * vehicle-dependent parameters of the operation; null fields are left out of the request.
  *
  * @author Wolfgang Rosenauer - Initial contribution
  */
@@ -27,11 +29,10 @@ public class StartAuxiliaryHeatingConfiguration {
     public @Nullable TargetTemperature targetTemperature;
     public String spin;
     public int durationInSeconds;
-    public String startMode;
+    public @Nullable String startMode;
 
-    public StartAuxiliaryHeatingConfiguration(String spin, int durationInSeconds, String startMode) {
+    public StartAuxiliaryHeatingConfiguration(String spin, int durationInSeconds) {
         this.spin = spin;
         this.durationInSeconds = durationInSeconds;
-        this.startMode = startMode;
     }
 }

@@ -18,6 +18,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -52,6 +53,7 @@ import org.openhab.binding.myskoda.internal.api.dto.OverallVehicleStatus;
 import org.openhab.binding.myskoda.internal.api.dto.ParkingPosition;
 import org.openhab.binding.myskoda.internal.api.dto.TargetTemperature;
 import org.openhab.binding.myskoda.internal.api.dto.Vehicle;
+import org.openhab.binding.myskoda.internal.api.dto.VehicleDependentParameter;
 import org.openhab.binding.myskoda.internal.api.dto.VehicleError;
 import org.openhab.binding.myskoda.internal.api.dto.VehicleOperation;
 import org.openhab.binding.myskoda.internal.api.dto.VehicleResponse;
@@ -116,15 +118,34 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
      * A channel that accepts commands, and the operation it needs. A control (a start/stop switch)
      * is removed from the thing when the vehicle supports neither of its operations; the other
      * channels also show a value and are made read-only instead. The channel type id of a control
-     * equals its channel id.
+     * equals its channel id. A channel that sets a vehicle-dependent request field of the operation
+     * ({@code parameter}) is also made read-only when the vehicle does not list that field.
      */
     private record CommandChannel(String group, String channel, String operation, @Nullable String stopOperation,
-            boolean control) {
+            boolean control, @Nullable String parameter) {
 
-        boolean isSupportedBy(Set<String> supported) {
-            String stop = stopOperation;
-            return supported.contains(operation) || (stop != null && supported.contains(stop));
+        CommandChannel(String group, String channel, String operation, @Nullable String stopOperation,
+                boolean control) {
+            this(group, channel, operation, stopOperation, control, null);
         }
+
+        boolean isSupportedBy(Set<String> supported, Map<String, Set<String>> parameters) {
+            String stop = stopOperation;
+            if (!supported.contains(operation)) {
+                return stop != null && supported.contains(stop);
+            }
+            String parameter = this.parameter;
+            return parameter == null || supportsParameter(parameters, operation, parameter);
+        }
+    }
+
+    /**
+     * @return whether the vehicle supports a vehicle-dependent request field of an operation; true
+     *         if the API did not report the fields of that operation (before API 1.2.0)
+     */
+    private static boolean supportsParameter(Map<String, Set<String>> parameters, String operation, String parameter) {
+        Set<String> supported = parameters.get(operation);
+        return supported == null || supported.contains(parameter);
     }
 
     /**
@@ -175,11 +196,11 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
             new CommandChannel(GROUP_AUXILIARY_HEATING, CHANNEL_AUXILIARY_HEATING, OPERATION_START_AUXILIARY_HEATING,
                     OPERATION_STOP_AUXILIARY_HEATING, true),
             new CommandChannel(GROUP_AUXILIARY_HEATING, CHANNEL_AUXILIARY_TARGET_TEMPERATURE,
-                    OPERATION_START_AUXILIARY_HEATING, null, false),
+                    OPERATION_START_AUXILIARY_HEATING, null, false, PARAMETER_TARGET_TEMPERATURE),
             new CommandChannel(GROUP_AUXILIARY_HEATING, CHANNEL_AUXILIARY_DURATION, OPERATION_START_AUXILIARY_HEATING,
                     null, false),
             new CommandChannel(GROUP_AUXILIARY_HEATING, CHANNEL_AUXILIARY_START_MODE, OPERATION_START_AUXILIARY_HEATING,
-                    null, false),
+                    null, false, PARAMETER_START_MODE),
             new CommandChannel(GROUP_ACTIVE_VENTILATION, CHANNEL_ACTIVE_VENTILATION, OPERATION_START_ACTIVE_VENTILATION,
                     OPERATION_STOP_ACTIVE_VENTILATION, true));
 
@@ -201,6 +222,9 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
 
     // operations the vehicle supports; null while unknown
     private volatile @Nullable Set<String> supportedOperations;
+    // vehicle-dependent request fields the vehicle supports, by operation; an operation is missing
+    // while the API does not report its fields
+    private volatile Map<String, Set<String>> supportedParameters = Map.of();
     // channel groups whose data the vehicle does not support; only used by the polling job
     private final Set<String> unsupportedGroups = new HashSet<>();
 
@@ -315,9 +339,19 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
         if (operations != null) {
             Set<String> supported = operations.stream().map(operation -> operation.name)
                     .collect(Collectors.toUnmodifiableSet());
-            if (!supported.equals(supportedOperations)) {
-                logger.debug("Vehicle {} supports the operations {}", config.vin, supported);
+            Map<String, Set<String>> parameters = new HashMap<>();
+            for (VehicleOperation operation : operations) {
+                List<VehicleDependentParameter> operationParameters = operation.vehicleDependentParameters;
+                if (operationParameters != null) {
+                    parameters.put(operation.name, operationParameters.stream().map(parameter -> parameter.name)
+                            .collect(Collectors.toUnmodifiableSet()));
+                }
+            }
+            if (!supported.equals(supportedOperations) || !parameters.equals(supportedParameters)) {
+                logger.debug("Vehicle {} supports the operations {} with the vehicle-dependent parameters {}",
+                        config.vin, supported, parameters);
                 supportedOperations = supported;
+                supportedParameters = Map.copyOf(parameters);
                 changed = true;
             }
         }
@@ -371,7 +405,7 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
         Set<String> supported = supportedOperations;
         for (CommandChannel commandChannel : COMMAND_CHANNELS) {
             ChannelUID channelUID = channel(commandChannel.group(), commandChannel.channel());
-            boolean isSupported = supported == null || commandChannel.isSupportedBy(supported);
+            boolean isSupported = supported == null || commandChannel.isSupportedBy(supported, supportedParameters);
             if (!commandChannel.control()) {
                 stateDescriptionProvider.setReadOnly(channelUID, !isSupported);
             } else if (!isSupported) {
@@ -391,14 +425,27 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
     }
 
     /**
-     * @return the operation a command to a channel needs, or null if it needs none
+     * @return a description of what a command to a channel needs and the vehicle does not support,
+     *         or null if the command can be handled
      */
-    private static @Nullable String requiredOperation(ChannelUID channelUID, Command command) {
+    private @Nullable String unsupportedRequirement(ChannelUID channelUID, Command command) {
+        Set<String> supported = supportedOperations;
+        if (supported == null) {
+            return null;
+        }
         for (CommandChannel commandChannel : COMMAND_CHANNELS) {
             if (commandChannel.group().equals(channelUID.getGroupId())
                     && commandChannel.channel().equals(channelUID.getIdWithoutGroup())) {
                 String stop = commandChannel.stopOperation();
-                return stop != null && command == OnOffType.OFF ? stop : commandChannel.operation();
+                String operation = stop != null && command == OnOffType.OFF ? stop : commandChannel.operation();
+                if (!supported.contains(operation)) {
+                    return operation;
+                }
+                String parameter = commandChannel.parameter();
+                if (parameter != null && !supportsParameter(supportedParameters, operation, parameter)) {
+                    return parameter + " of " + operation;
+                }
+                return null;
             }
         }
         return null;
@@ -488,6 +535,9 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
         ChargingStatus status = charging.status;
         if (status != null) {
             updateState(channel(GROUP_CHARGING, CHANNEL_CHARGING_STATE), stringOrUndef(status.state));
+            // only reported with the CHARGING_ERROR state, so a missing reason clears the channel
+            updateState(channel(GROUP_CHARGING, CHANNEL_CHARGING_ERROR_REASON),
+                    stringOrUndef(status.chargingErrorReason));
             updateState(channel(GROUP_CHARGING, CHANNEL_CHARGE_TYPE), stringOrUndef(status.chargeType));
             updateState(channel(GROUP_CHARGING, CHANNEL_PLUG_CONNECTION_STATE),
                     stringOrUndef(status.plugConnectionState));
@@ -755,10 +805,9 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
             // out-of-band API call - the next scheduled poll will update the channel
             return;
         }
-        String operation = requiredOperation(channelUID, command);
-        Set<String> supported = supportedOperations;
-        if (operation != null && supported != null && !supported.contains(operation)) {
-            logger.warn("Vehicle {} does not support {}, ignoring command {} to {}", config.vin, operation, command,
+        String unsupported = unsupportedRequirement(channelUID, command);
+        if (unsupported != null) {
+            logger.warn("Vehicle {} does not support {}, ignoring command {} to {}", config.vin, unsupported, command,
                     channelUID);
             return;
         }
@@ -851,12 +900,24 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
                             updateState(channelUID, OnOffType.OFF);
                             break;
                         }
+                        // since API 1.2.0, a field the vehicle does not list is rejected
+                        boolean sendStartMode = supportsParameter(supportedParameters,
+                                OPERATION_START_AUXILIARY_HEATING, PARAMETER_START_MODE);
+                        boolean sendTargetTemperature = supportsParameter(supportedParameters,
+                                OPERATION_START_AUXILIARY_HEATING, PARAMETER_TARGET_TEMPERATURE);
                         apiClient.startAuxiliaryHeating(config.vin, config.sPin, auxiliaryHeatingDurationSeconds.get(),
-                                auxiliaryHeatingStartMode.get(),
-                                new TargetTemperature(auxiliaryHeatingTargetTemperatureCelsius.get(), "CELSIUS"));
+                                sendStartMode ? auxiliaryHeatingStartMode.get() : null,
+                                sendTargetTemperature
+                                        ? new TargetTemperature(auxiliaryHeatingTargetTemperatureCelsius.get(),
+                                                "CELSIUS")
+                                        : null);
                         auxiliaryHeatingDurationSeconds.sent();
-                        auxiliaryHeatingStartMode.sent();
-                        auxiliaryHeatingTargetTemperatureCelsius.sent();
+                        if (sendStartMode) {
+                            auxiliaryHeatingStartMode.sent();
+                        }
+                        if (sendTargetTemperature) {
+                            auxiliaryHeatingTargetTemperatureCelsius.sent();
+                        }
                     } else if (command == OnOffType.OFF) {
                         apiClient.stopAuxiliaryHeating(config.vin);
                     }

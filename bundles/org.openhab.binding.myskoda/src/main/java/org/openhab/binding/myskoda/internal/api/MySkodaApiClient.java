@@ -164,11 +164,16 @@ public class MySkodaApiClient {
         execute(HttpMethod.POST, vin, "/air-conditioning/stop", null);
     }
 
-    public void startAuxiliaryHeating(String vin, String spin, int durationInSeconds, String startMode,
+    /**
+     * Start the auxiliary heating. {@code startMode} and {@code targetTemperature} are left out of the
+     * request when null; since API 1.2.0 they must only be sent to vehicles that list them in the
+     * {@code vehicleDependentParameters} of the operation.
+     */
+    public void startAuxiliaryHeating(String vin, String spin, int durationInSeconds, @Nullable String startMode,
             @Nullable TargetTemperature targetTemperature)
             throws MySkodaApiException, MySkodaAuthException, MySkodaRateLimitException, InterruptedException {
-        StartAuxiliaryHeatingConfiguration body = new StartAuxiliaryHeatingConfiguration(spin, durationInSeconds,
-                startMode);
+        StartAuxiliaryHeatingConfiguration body = new StartAuxiliaryHeatingConfiguration(spin, durationInSeconds);
+        body.startMode = startMode;
         body.targetTemperature = targetTemperature;
         execute(HttpMethod.POST, vin, "/auxiliary-heating/start", gson.toJson(body));
     }

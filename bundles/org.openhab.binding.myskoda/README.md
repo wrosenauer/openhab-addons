@@ -5,7 +5,7 @@ This binding integrates Škoda connected cars through the **official MyŠkoda Pu
 previously unofficial, reverse-engineered MySkoda/Škoda Connect API.
 The official developer documentation is available at <https://public.api.connect.skoda-auto.cz/docs>.
 
-The binding currently supports version **1.1.0** of the API contract.
+The binding currently supports version **1.2.0** of the API contract.
 
 ## Limitations
 
@@ -128,7 +128,10 @@ The binding adapts the `vehicle` thing to what the vehicle supports after the fi
   `active-ventilation-switch`) is **removed** from the thing when the vehicle supports neither
   starting nor stopping, e.g. the auxiliary heating switch of a vehicle without auxiliary heating;
 - a channel that also shows a value (charging limit, charge mode, charging profile settings, start
-  parameters) stays, but becomes **read-only**.
+  parameters) stays, but becomes **read-only**. This also applies to the auxiliary heating's
+  `start-mode` and `auxiliary-target-temperature` when the vehicle cannot choose the start mode or
+  set the target temperature of its auxiliary heating; they are then no longer sent with the
+  start command.
 
 Commands for an operation the vehicle does not support are ignored with a warning in the log
 instead of being sent. If the vehicle later reports data or an operation as supported, the
@@ -196,7 +199,8 @@ Only reported for battery-electric and plug-in hybrid vehicles.
 |---------|------|--------------|
 | `state-of-charge` | Number:Dimensionless | Battery state of charge. |
 | `remaining-range` | Number:Length | Remaining electric range. |
-| `charging-state` | String | Charging state. |
+| `charging-state` | String | Charging state, e.g. `CHARGING`, `READY_FOR_CHARGING` or `CHARGING_ERROR`. `UNDEF` when the vehicle reports a combination that has no name (e.g. cable plugged in and unlocked while not charging) - use `plug-connection-state` to tell whether the cable is plugged in. |
+| `charging-error-reason` | String | Cause of a charging error as reported by the vehicle, e.g. `NO_GRID_VOLTAGE`, `ERROR_LOCK` or `ERROR_CHARGING_SYSTEM`. Only set while `charging-state` is `CHARGING_ERROR`, `UNDEF` otherwise. |
 | `charge-type` | String | `AC`, `DC` or `OFF`. |
 | `plug-connection-state` | String | `CONNECTED` or `DISCONNECTED`. |
 | `plug-lock-state` | String | `LOCKED` or `UNLOCKED`. |
@@ -228,9 +232,9 @@ Only reported for battery-electric and plug-in hybrid vehicles.
 | Channel | Type | Description |
 |---------|------|--------------|
 | `auxiliary-heating-state` | String | Auxiliary heating state. |
-| `start-mode` | String | `HEATING` or `VENTILATION`, sent with the next auxiliary heating start. |
+| `start-mode` | String | `HEATING` or `VENTILATION`, sent with the next auxiliary heating start. Read-only if the vehicle cannot choose the start mode. |
 | `duration` | Number:Time | Duration to run for, sent with the next auxiliary heating start. |
-| `auxiliary-target-temperature` | Number:Temperature | Target cabin temperature, sent with the next auxiliary heating start. |
+| `auxiliary-target-temperature` | Number:Temperature | Target cabin temperature, sent with the next auxiliary heating start. Read-only if the vehicle cannot set the target temperature of its auxiliary heating. |
 | `auxiliary-estimated-reach-target-at` | DateTime | Estimated time the target temperature is reached. |
 | `auxiliary-heating-switch` | Switch | Start/stop auxiliary heating. Requires `sPin` to be configured on the vehicle thing. |
 
@@ -320,6 +324,14 @@ Location    MySkoda_Location          "Location"              { channel="myskoda
 The binding has not been released as part of openHAB yet, so there are no version numbers; the
 dates below refer to the entries in the [changelog](#changelog).
 
+### From the 2026-10-14 Version
+
+- The new `charging#charging-error-reason` channel is added to existing `vehicle` things
+  automatically on the first start after the update.
+- The auxiliary heating's `start-mode` and `auxiliary-target-temperature` become read-only if
+  your vehicle does not support them. Before, the binding always sent them, which the API now
+  rejects for such vehicles - so the auxiliary heating did not start at all.
+
 ### From the 2026-09-26 Version
 
 With the 2026-09-26 version, a `vehicle` thing created with that version could not be
@@ -368,6 +380,17 @@ are not affected.
   renamed or removed.
 
 ## Changelog
+
+### 2026-12-01
+
+- Support version 1.2.0 of the API contract.
+- Fix: the auxiliary heating could not be started on vehicles that cannot choose its start mode
+  or set its target temperature. Since API 1.2.0 such a request is rejected with
+  `operation-not-supported`. The binding now reads the `vehicleDependentParameters` of the
+  `startAuxiliaryHeating` operation, sends `startMode` and `targetTemperature` only when the
+  vehicle lists them, and makes the `start-mode` and `auxiliary-target-temperature` channels
+  read-only otherwise.
+- New charging state `CHARGING_ERROR` and new channel `charging-error-reason` with its cause.
 
 ### 2026-10-14
 
