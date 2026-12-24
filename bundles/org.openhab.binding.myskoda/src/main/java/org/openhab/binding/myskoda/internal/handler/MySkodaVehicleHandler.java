@@ -30,6 +30,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import javax.measure.Unit;
+
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.binding.myskoda.internal.MySkodaStateDescriptionProvider;
@@ -100,7 +102,7 @@ import com.google.gson.JsonPrimitive;
 /**
  * The {@link MySkodaVehicleHandler} polls one vehicle's state from the MySkoda public API and
  * dispatches the commands the API supports: charging, air conditioning, auxiliary heating and
- * active ventilation start/stop, plus the charging limit and charge mode. Since the account
+ * active ventilation start/stop, plus the charging limit, mode and current. Since the account
  * bridge's quota is only 20 requests/hour, a command does <b>not</b> trigger an immediate re-poll -
  * the new state is picked up on the next scheduled poll instead.
  * <p>
@@ -178,6 +180,10 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
             new CommandChannel(GROUP_CHARGING, CHANNEL_TARGET_STATE_OF_CHARGE, OPERATION_SET_CHARGING_LIMIT, null,
                     false),
             new CommandChannel(GROUP_CHARGING, CHANNEL_PREFERRED_CHARGE_MODE, OPERATION_SET_CHARGE_MODE, null, false),
+            new CommandChannel(GROUP_CHARGING, CHANNEL_MAX_CHARGE_CURRENT, OPERATION_SET_CHARGING_CURRENT, null, false,
+                    PARAMETER_CHARGING_CURRENT),
+            new CommandChannel(GROUP_CHARGING, CHANNEL_MAX_CHARGE_CURRENT_AMPERE, OPERATION_SET_CHARGING_CURRENT, null,
+                    false, PARAMETER_MAX_CHARGING_CURRENT_AMPERE),
             new CommandChannel(GROUP_CHARGING_PROFILE, CHANNEL_TARGET_STATE_OF_CHARGE,
                     OPERATION_UPDATE_CHARGING_PROFILE, null, false),
             new CommandChannel(GROUP_CHARGING_PROFILE, CHANNEL_MAX_CHARGE_CURRENT, OPERATION_UPDATE_CHARGING_PROFILE,
@@ -226,6 +232,10 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
     // vehicle-dependent request fields the vehicle supports, by operation; an operation is missing
     // while the API does not report its fields
     private volatile Map<String, Set<String>> supportedParameters = Map.of();
+    // the request field setChargingCurrent accepted when the API last listed one
+    private volatile Set<String> chargingCurrentParameters = Set.of();
+    // operations the API reports as not requiring the S-PIN
+    private volatile Set<String> operationsWithoutSpin = Set.of();
     // channel groups whose data the vehicle does not support; only used by the polling job
     private final Set<String> unsupportedGroups = new HashSet<>();
     // channel groups whose data the vehicle reported since the handler was initialized; only used
@@ -259,6 +269,8 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
         stateDescriptionProvider.removeChannelsOfThing(getThing().getUID());
         supportedOperations = null;
         supportedParameters = Map.of();
+        chargingCurrentParameters = Set.of();
+        operationsWithoutSpin = Set.of();
         synchronized (unsupportedGroups) {
             unsupportedGroups.clear();
             reportedGroups.clear();
@@ -405,10 +417,23 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
             for (VehicleOperation operation : operations) {
                 List<VehicleDependentParameter> operationParameters = operation.vehicleDependentParameters;
                 if (operationParameters != null) {
-                    parameters.put(operation.name, operationParameters.stream().map(parameter -> parameter.name)
-                            .collect(Collectors.toUnmodifiableSet()));
+                    Set<String> names = operationParameters.stream().map(parameter -> parameter.name)
+                            .collect(Collectors.toUnmodifiableSet());
+                    if (OPERATION_SET_CHARGING_CURRENT.equals(operation.name)) {
+                        // a vehicle with this operation always accepts one field; none is listed while its
+                        // charging settings cannot be retrieved, so keep what is known
+                        if (names.isEmpty()) {
+                            names = chargingCurrentParameters;
+                        } else {
+                            chargingCurrentParameters = names;
+                        }
+                    }
+                    parameters.put(operation.name, names);
                 }
             }
+            operationsWithoutSpin = operations.stream()
+                    .filter(operation -> Boolean.FALSE.equals(operation.requiresSpin)).map(operation -> operation.name)
+                    .collect(Collectors.toUnmodifiableSet());
             if (!supported.equals(supportedOperations) || !parameters.equals(supportedParameters)) {
                 logger.debug("Vehicle {} supports the operations {} with the vehicle-dependent parameters {}",
                         config.vin, supported, parameters);
@@ -481,11 +506,13 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
             String group = dataGroup.group();
             if (unsupported.contains(group)) {
                 channels.keySet().removeIf(channelUID -> group.equals(channelUID.getGroupId()));
-            } else if (channels.keySet().stream().noneMatch(channelUID -> group.equals(channelUID.getGroupId()))) {
+            } else {
+                // also completes a group of which only some channels exist: update instructions add
+                // their channels even to a thing whose group was removed
                 callback.createChannelBuilders(new ChannelGroupUID(getThing().getUID(), group),
                         new ChannelGroupTypeUID(BINDING_ID, dataGroup.groupType())).forEach(builder -> {
                             Channel channel = builder.build();
-                            channels.put(channel.getUID(), channel);
+                            channels.putIfAbsent(channel.getUID(), channel);
                         });
             }
         }
@@ -934,6 +961,17 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
                         apiClient.setChargeMode(config.vin, command.toString());
                     }
                     break;
+                case CHANNEL_MAX_CHARGE_CURRENT:
+                    if (command instanceof StringType) {
+                        apiClient.setChargingCurrent(config.vin, command.toString());
+                    }
+                    break;
+                case CHANNEL_MAX_CHARGE_CURRENT_AMPERE:
+                    Integer ampere = intValue(command, Units.AMPERE);
+                    if (ampere != null) {
+                        apiClient.setMaxChargingCurrent(config.vin, ampere);
+                    }
+                    break;
                 case CHANNEL_TARGET_TEMPERATURE:
                     climateTargetTemperatureCelsius.set(celsiusValue(command, climateTargetTemperatureCelsius.get()));
                     updateState(channelUID, new QuantityType<>(climateTargetTemperatureCelsius.get(), SIUnits.CELSIUS));
@@ -982,7 +1020,8 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
                     break;
                 case CHANNEL_AUXILIARY_HEATING:
                     if (command == OnOffType.ON) {
-                        if (config.sPin.isBlank()) {
+                        boolean hasSpin = !config.sPin.isBlank();
+                        if (!hasSpin && !operationsWithoutSpin.contains(OPERATION_START_AUXILIARY_HEATING)) {
                             logger.warn(
                                     "Cannot start auxiliary heating for {}: no S-PIN configured on the vehicle thing",
                                     config.vin);
@@ -994,7 +1033,8 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
                                 OPERATION_START_AUXILIARY_HEATING, PARAMETER_START_MODE);
                         boolean sendTargetTemperature = supportsParameter(supportedParameters,
                                 OPERATION_START_AUXILIARY_HEATING, PARAMETER_TARGET_TEMPERATURE);
-                        apiClient.startAuxiliaryHeating(config.vin, config.sPin, auxiliaryHeatingDurationSeconds.get(),
+                        apiClient.startAuxiliaryHeating(config.vin, hasSpin ? config.sPin : null,
+                                auxiliaryHeatingDurationSeconds.get(),
                                 sendStartMode ? auxiliaryHeatingStartMode.get() : null,
                                 sendTargetTemperature
                                         ? new TargetTemperature(auxiliaryHeatingTargetTemperatureCelsius.get(),
@@ -1064,9 +1104,17 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
     }
 
     private static @Nullable Integer percentValue(Command command) {
+        return intValue(command, Units.PERCENT);
+    }
+
+    /**
+     * @return the rounded value of a numeric command in the given unit, which a plain number is
+     *         assumed to have; null if the command is not numeric or has an incompatible unit
+     */
+    private static @Nullable Integer intValue(Command command, Unit<?> unit) {
         if (command instanceof QuantityType<?> quantity) {
-            QuantityType<?> percent = quantity.toUnit(Units.PERCENT);
-            return percent == null ? null : (int) Math.round(percent.doubleValue());
+            QuantityType<?> converted = quantity.toUnit(unit);
+            return converted == null ? null : (int) Math.round(converted.doubleValue());
         } else if (command instanceof DecimalType decimal) {
             return (int) Math.round(decimal.doubleValue());
         }

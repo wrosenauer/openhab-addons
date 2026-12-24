@@ -27,6 +27,7 @@ import org.eclipse.jetty.client.StringRequestContent;
 import org.eclipse.jetty.client.WWWAuthenticationProtocolHandler;
 import org.eclipse.jetty.http.HttpMethod;
 import org.openhab.binding.myskoda.internal.api.dto.ChargeMode;
+import org.openhab.binding.myskoda.internal.api.dto.ChargingCurrent;
 import org.openhab.binding.myskoda.internal.api.dto.ChargingLimit;
 import org.openhab.binding.myskoda.internal.api.dto.ProblemDetail;
 import org.openhab.binding.myskoda.internal.api.dto.StartAirConditioningConfiguration;
@@ -150,6 +151,28 @@ public class MySkodaApiClient {
     }
 
     /**
+     * Set the charging current to {@code REDUCED} or {@code MAXIMUM}. Only accepted by vehicles that list
+     * {@code chargingCurrent} in the {@code vehicleDependentParameters} of the operation.
+     */
+    public void setChargingCurrent(String vin, String chargingCurrent)
+            throws MySkodaApiException, MySkodaAuthException, MySkodaRateLimitException, InterruptedException {
+        ChargingCurrent body = new ChargingCurrent();
+        body.chargingCurrent = chargingCurrent;
+        execute(HttpMethod.PUT, vin, "/charging/current", gson.toJson(body));
+    }
+
+    /**
+     * Set the charging current limit in ampere. Only accepted by vehicles that list
+     * {@code maxChargingCurrentAmpere} in the {@code vehicleDependentParameters} of the operation.
+     */
+    public void setMaxChargingCurrent(String vin, int ampere)
+            throws MySkodaApiException, MySkodaAuthException, MySkodaRateLimitException, InterruptedException {
+        ChargingCurrent body = new ChargingCurrent();
+        body.maxChargingCurrentAmpere = ampere;
+        execute(HttpMethod.PUT, vin, "/charging/current", gson.toJson(body));
+    }
+
+    /**
      * Replace a charging profile. The vehicle applies the submitted profile as a whole, so
      * {@code profile} must be complete, not just the changed fields.
      */
@@ -174,10 +197,11 @@ public class MySkodaApiClient {
     /**
      * Start the auxiliary heating. {@code startMode} and {@code targetTemperature} are left out of the
      * request when null; since API 1.2.0 they must only be sent to vehicles that list them in the
-     * {@code vehicleDependentParameters} of the operation.
+     * {@code vehicleDependentParameters} of the operation. {@code spin} may only be null when the
+     * operation does not require it.
      */
-    public void startAuxiliaryHeating(String vin, String spin, int durationInSeconds, @Nullable String startMode,
-            @Nullable TargetTemperature targetTemperature)
+    public void startAuxiliaryHeating(String vin, @Nullable String spin, int durationInSeconds,
+            @Nullable String startMode, @Nullable TargetTemperature targetTemperature)
             throws MySkodaApiException, MySkodaAuthException, MySkodaRateLimitException, InterruptedException {
         StartAuxiliaryHeatingConfiguration body = new StartAuxiliaryHeatingConfiguration(spin, durationInSeconds);
         body.startMode = startMode;

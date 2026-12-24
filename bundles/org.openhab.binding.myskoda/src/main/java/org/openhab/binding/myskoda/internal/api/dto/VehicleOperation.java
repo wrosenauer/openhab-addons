@@ -31,4 +31,6 @@ public class VehicleOperation {
 
     public String name = "";
     public @Nullable List<VehicleDependentParameter> vehicleDependentParameters;
+    // reported since API 1.3.0
+    public @Nullable Boolean requiresSpin;
 }

@@ -8,9 +8,10 @@
 		<label>Charging</label>
 		<description>Charging and battery status. Only reported for vehicles that support charging
 			(battery-electric and
-			plug-in hybrid). Of the charging settings, only the target state of charge and the preferred
-			charge mode can be
-			changed through the public API; the others are read-only.</description>
+			plug-in hybrid). The target
+			state of charge, the preferred charge mode and the maximum charge current can be changed
+			through the public API; the
+			other charging settings are read-only.</description>
 		<channels>
 			<channel id="state-of-charge" typeId="state-of-charge"/>
 			<channel id="remaining-range" typeId="remaining-range"/>
@@ -223,7 +224,12 @@
 	<channel-type id="max-charge-current" advanced="true">
 		<item-type>String</item-type>
 		<label>Max AC Charge Current</label>
-		<state readOnly="true">
+		<description>Charge current setting. Read-only if the vehicle does not accept these values.</description>
+		<tags>
+			<point>Control</point>
+			<property>Current</property>
+		</tags>
+		<state>
 			<options>
 				<option value="REDUCED">Reduced</option>
 				<option value="MAXIMUM">Maximum</option>
@@ -233,7 +239,19 @@
 	<channel-type id="max-charge-current-ampere" advanced="true">
 		<item-type>Number</item-type>
 		<label>Max AC Charge Current (Ampere)</label>
-		<state pattern="%d A" readOnly="true"/>
+		<description>Charge current limit. Read-only if the vehicle does not accept a limit in ampere.</description>
+		<tags>
+			<point>Setpoint</point>
+			<property>Current</property>
+		</tags>
+		<state pattern="%d A">
+			<options>
+				<option value="5">5 A</option>
+				<option value="10">10 A</option>
+				<option value="13">13 A</option>
+				<option value="32">32 A</option>
+			</options>
+		</state>
 	</channel-type>
 	<channel-type id="charging-switch">
 		<item-type>Switch</item-type>

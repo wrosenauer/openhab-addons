@@ -16,7 +16,10 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.sameInstance;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.openhab.binding.myskoda.internal.MySkodaBindingConstants.*;
@@ -160,6 +163,83 @@ class MySkodaVehicleHandlerChannelStructureTest {
     }
 
     @Test
+    void onlyTheChargingCurrentChannelTheVehicleAcceptsIsWritable() {
+        // the fixture's vehicle accepts a limit in ampere
+        handler.updateChannelStructure(vehicle(), response.errors);
+
+        verifyChargingCurrentReadOnly(true, false);
+
+        Vehicle vehicle = vehicle();
+        vehicle.operations = List.of(operation(OPERATION_SET_CHARGING_CURRENT, PARAMETER_CHARGING_CURRENT));
+        handler.updateChannelStructure(vehicle, response.errors);
+
+        verifyChargingCurrentReadOnly(false, true);
+    }
+
+    @Test
+    void keepsTheChargingCurrentWritableWhileItsParameterIsNotListed() {
+        Vehicle vehicle = vehicle();
+        handler.updateChannelStructure(vehicle, response.errors);
+        clearInvocations(stateDescriptionProvider);
+
+        vehicle.operations = List.of(operation(OPERATION_SET_CHARGING_CURRENT));
+        handler.updateChannelStructure(vehicle, response.errors);
+
+        verifyChargingCurrentReadOnly(true, false);
+    }
+
+    @Test
+    void remembersTheChargingCurrentParameterWhileTheOperationIsMissing() {
+        Vehicle vehicle = vehicle();
+        handler.updateChannelStructure(vehicle, response.errors);
+        vehicle.operations = List.of(operation(OPERATION_START_CHARGING));
+        handler.updateChannelStructure(vehicle, response.errors);
+        clearInvocations(stateDescriptionProvider);
+
+        vehicle.operations = List.of(operation(OPERATION_SET_CHARGING_CURRENT));
+        handler.updateChannelStructure(vehicle, response.errors);
+
+        verifyChargingCurrentReadOnly(true, false);
+    }
+
+    @Test
+    void completesAGroupOfWhichOnlySomeChannelsExist() {
+        // as left by update instructions on a thing whose charging group was removed
+        Channel existing = channel(GROUP_CHARGING, CHANNEL_MAX_CHARGE_CURRENT);
+        Thing thing = ThingBuilder.create(THING_TYPE_VEHICLE, THING_UID).withChannels(existing).build();
+        handler = new MySkodaVehicleHandler(thing, stateDescriptionProvider);
+        handler.setCallback(callback);
+        when(callback.createChannelBuilders(eq(new ChannelGroupUID(THING_UID, GROUP_CHARGING)), any())).thenAnswer(
+                invocation -> List.of(ChannelBuilder.create(uid(GROUP_CHARGING, CHANNEL_STATE_OF_CHARGE), "Number"),
+                        ChannelBuilder.create(uid(GROUP_CHARGING, CHANNEL_MAX_CHARGE_CURRENT), "String"),
+                        ChannelBuilder.create(uid(GROUP_CHARGING, CHANNEL_CHARGING), "Switch")));
+        Vehicle vehicle = vehicle();
+        vehicle.operations = List.of();
+
+        handler.updateChannelStructure(vehicle, response.errors);
+
+        assertThat(channelUIDs(), hasItem(uid(GROUP_CHARGING, CHANNEL_STATE_OF_CHARGE)));
+        // an existing channel is kept as it is, and the control of an unsupported operation stays removed
+        assertThat(handler.getThing().getChannel(existing.getUID()), is(sameInstance(existing)));
+        assertThat(channelUIDs(), not(hasItem(uid(GROUP_CHARGING, CHANNEL_CHARGING))));
+    }
+
+    @Test
+    void chargingCurrentIsReadOnlyWithoutKnownParameterOrOperation() {
+        Vehicle vehicle = vehicle();
+        vehicle.operations = List.of(operation(OPERATION_SET_CHARGING_CURRENT));
+        handler.updateChannelStructure(vehicle, response.errors);
+
+        verifyChargingCurrentReadOnly(true, true);
+        clearInvocations(stateDescriptionProvider);
+
+        vehicle.operations = List.of(operation(OPERATION_START_CHARGING));
+        handler.updateChannelStructure(vehicle, response.errors);
+
+        verifyChargingCurrentReadOnly(true, true);
+    }
+
+    @Test
     void keepsTemporarilyMissingGroupsAndRestoresSupportedOnes() {
         handler.updateChannelStructure(vehicle(), response.errors);
 
@@ -217,6 +297,11 @@ class MySkodaVehicleHandlerChannelStructureTest {
 
         assertThat(groups(), not(hasItem(GROUP_CHARGING)));
         assertThat(groups(), hasItem(GROUP_CHARGING_PROFILE));
+    }
+
+    private void verifyChargingCurrentReadOnly(boolean setting, boolean ampere) {
+        verify(stateDescriptionProvider).setReadOnly(uid(GROUP_CHARGING, CHANNEL_MAX_CHARGE_CURRENT), setting);
+        verify(stateDescriptionProvider).setReadOnly(uid(GROUP_CHARGING, CHANNEL_MAX_CHARGE_CURRENT_AMPERE), ampere);
     }
 
     private Vehicle vehicle() {

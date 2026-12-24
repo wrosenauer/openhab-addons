@@ -242,6 +242,32 @@ class MySkodaApiClientTest {
     }
 
     @Test
+    void setChargingCurrentSendsOnlyTheCurrentSetting() throws Exception {
+        when(contentResponseMock.getStatus()).thenReturn(202);
+        when(contentResponseMock.getHeaders()).thenReturn(HttpFields.EMPTY);
+
+        client.setChargingCurrent(VIN, "REDUCED");
+
+        verify(httpClientMock)
+                .newRequest("https://public.api.connect.skoda-auto.cz/api/v1/vehicles/" + VIN + "/charging/current");
+        verify(requestMock).method(HttpMethod.PUT);
+        assertThat(sentBody(), is("{\"chargingCurrent\":\"REDUCED\"}"));
+    }
+
+    @Test
+    void setMaxChargingCurrentSendsOnlyTheLimitInAmpere() throws Exception {
+        when(contentResponseMock.getStatus()).thenReturn(202);
+        when(contentResponseMock.getHeaders()).thenReturn(HttpFields.EMPTY);
+
+        client.setMaxChargingCurrent(VIN, 13);
+
+        verify(httpClientMock)
+                .newRequest("https://public.api.connect.skoda-auto.cz/api/v1/vehicles/" + VIN + "/charging/current");
+        verify(requestMock).method(HttpMethod.PUT);
+        assertThat(sentBody(), is("{\"maxChargingCurrentAmpere\":13}"));
+    }
+
+    @Test
     void startAuxiliaryHeatingLeavesOutUnsupportedFields() throws Exception {
         when(contentResponseMock.getStatus()).thenReturn(202);
         when(contentResponseMock.getHeaders()).thenReturn(HttpFields.EMPTY);

@@ -73,9 +73,12 @@ class VehicleResponseDeserializationTest {
         assertThat(vehicle.charging.settings.availableChargeModes, is(List.of("MANUAL", "TIMER")));
 
         assertThat(vehicle.operations, notNullValue());
-        assertThat(vehicle.operations.size(), is(6));
+        assertThat(vehicle.operations.size(), is(7));
         assertThat(vehicle.operations.get(0).name, is("startCharging"));
         assertThat(vehicle.operations.get(0).vehicleDependentParameters, is(List.of()));
+        assertThat(vehicle.operations.get(0).requiresSpin, is(false));
+        assertThat(vehicle.operations.get(2).name, is("setChargingCurrent"));
+        assertThat(vehicle.operations.get(2).vehicleDependentParameters.get(0).name, is("maxChargingCurrentAmpere"));
 
         assertThat(vehicle.chargingProfiles, notNullValue());
         assertThat(vehicle.chargingProfiles.profiles.size(), is(2));

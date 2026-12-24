@@ -184,6 +184,24 @@
 			</update-channel>
 		</instruction-set>
 
+		<!-- the maximum charge current became writable -->
+		<instruction-set targetVersion="7">
+			<update-channel id="max-charge-current" groupIds="charging">
+				<type>myskoda:max-charge-current</type>
+				<tags>
+					<point>Control</point>
+					<property>Current</property>
+				</tags>
+			</update-channel>
+			<update-channel id="max-charge-current-ampere" groupIds="charging">
+				<type>myskoda:max-charge-current-ampere</type>
+				<tags>
+					<point>Setpoint</point>
+					<property>Current</property>
+				</tags>
+			</update-channel>
+		</instruction-set>
+
 	</thing-type>
 
 </update:update-descriptions>

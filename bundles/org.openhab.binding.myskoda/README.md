@@ -5,7 +5,7 @@ This binding integrates Škoda connected cars through the **official MyŠkoda Pu
 previously unofficial, reverse-engineered MySkoda/Škoda Connect API.
 The official developer documentation is available at <https://public.api.connect.skoda-auto.cz/docs>.
 
-The binding currently supports version **1.2.0** of the API contract.
+The binding currently supports version **1.3.0** of the API contract.
 
 ## Limitations
 
@@ -15,8 +15,8 @@ unofficial API), this binding currently **cannot**:
 - lock or unlock the vehicle
 - honk & flash
 - read trip statistics or maintenance/health data
-- change charging settings other than the target state of charge and the charge mode (e.g.
-  battery care mode, maximum charge current or auto-unlock of the plug are read-only)
+- change charging settings other than the target state of charge, the charge mode and the maximum
+  charge current (e.g. battery care mode or auto-unlock of the plug are read-only)
 - edit the timers and preferred charging times of charging profiles - they are shown as read-only
   text (the profile settings - target state of charge, charge current, plug unlock, minimum state
   of charge - can be changed)
@@ -26,8 +26,8 @@ unofficial API), this binding currently **cannot**:
 It **can** report vehicle status (doors, windows, lights, lock state), odometer, fuel/range
 (combustion and hybrid), parking position, charging status and settings, air conditioning,
 auxiliary heating and active ventilation. It can start/stop charging, air conditioning,
-auxiliary heating and active ventilation, set the charging limit (target state of charge)
-and charge mode, and change the settings of a charging profile.
+auxiliary heating and active ventilation, set the charging limit (target state of charge),
+charge mode and maximum charge current, and change the settings of a charging profile.
 
 Which data is available depends on what the vehicle supports. Channel groups for data a vehicle
 does not support are removed from the thing (see
@@ -128,11 +128,16 @@ The binding adapts the `vehicle` thing to what the vehicle supports after the fi
 - a start/stop switch (`charging-switch`, `air-conditioning-switch`, `auxiliary-heating-switch`,
   `active-ventilation-switch`) is **removed** from the thing when the vehicle supports neither
   starting nor stopping, e.g. the auxiliary heating switch of a vehicle without auxiliary heating;
-- a channel that also shows a value (charging limit, charge mode, charging profile settings, start
-  parameters) stays, but becomes **read-only**. This also applies to the auxiliary heating's
+- a channel that also shows a value (charging limit, charge mode, maximum charge current, charging
+  profile settings, start parameters) stays, but becomes **read-only**. This also applies to the auxiliary heating's
   `start-mode` and `auxiliary-target-temperature` when the vehicle cannot choose the start mode or
   set the target temperature of its auxiliary heating; they are then no longer sent with the
-  start command.
+  start command;
+- the **maximum charge current** has two channels, of which a vehicle accepts **one**:
+  `max-charge-current` (`REDUCED` or `MAXIMUM`) or `max-charge-current-ampere` (a limit in ampere).
+  The other one is read-only. While the API cannot tell which one the vehicle accepts, the last
+  known choice is kept; without one, both are read-only. Both are also read-only on vehicles whose
+  charge current cannot be changed.
 
 Commands for an operation the vehicle does not support are ignored with a warning in the log
 instead of being sent. If the vehicle later reports data or an operation as supported, the
@@ -196,24 +201,26 @@ Only reported for vehicles with a combustion engine, including hybrids.
 
 Only reported for battery-electric and plug-in hybrid vehicles.
 
-| Channel | Type | Description |
-|---------|------|--------------|
-| `state-of-charge` | Number:Dimensionless | Battery state of charge. |
-| `remaining-range` | Number:Length | Remaining electric range. |
-| `charging-state` | String | Charging state, e.g. `CHARGING`, `READY_FOR_CHARGING` or `CHARGING_ERROR`. `UNDEF` when the vehicle reports a combination that has no name (e.g. cable plugged in and unlocked while not charging) - use `plug-connection-state` to tell whether the cable is plugged in. |
-| `charging-error-reason` | String | Cause of a charging error as reported by the vehicle, e.g. `NO_GRID_VOLTAGE`, `ERROR_LOCK` or `ERROR_CHARGING_SYSTEM`. Only set while `charging-state` is `CHARGING_ERROR`, `UNDEF` otherwise. |
-| `charge-type` | String | `AC`, `DC` or `OFF`. |
-| `plug-connection-state` | String | `CONNECTED` or `DISCONNECTED`. |
-| `plug-lock-state` | String | `LOCKED` or `UNLOCKED`. |
-| `charge-power` | Number:Power | Current charge power. |
-| `charge-rate` | Number:Speed | Charge rate in distance/hour. |
-| `remaining-time` | Number:Time | Remaining time to fully charged. |
-| `fully-charged-at` | DateTime | Estimated time fully charged. |
-| `target-state-of-charge` | Number:Dimensionless | Charging limit. Vehicles typically accept 50 to 100 % in steps of 10. |
-| `preferred-charge-mode` | String | Charge mode, e.g. `MANUAL` or `TIMER`. Only the modes the vehicle reports as available are offered. |
-| `battery-care-mode-target`, `charging-care-mode`, `auto-unlock-plug`, `max-charge-current`, `max-charge-current-ampere` | various | Read-only charging settings - not changeable through this API. |
-| `charging-switch` | Switch | Start/stop charging. |
-| `last-updated` | DateTime | When charging status was last reported. |
+| Channel                                                              | Type                 | Description                                                                                                                                                                                                                                                               |
+|----------------------------------------------------------------------|----------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `state-of-charge`                                                    | Number:Dimensionless | Battery state of charge.                                                                                                                                                                                                                                                  |
+| `remaining-range`                                                    | Number:Length        | Remaining electric range.                                                                                                                                                                                                                                                 |
+| `charging-state`                                                     | String               | Charging state, e.g. `CHARGING`, `READY_FOR_CHARGING` or `CHARGING_ERROR`. `UNDEF` when the vehicle reports a combination that has no name (e.g. cable plugged in and unlocked while not charging) - use `plug-connection-state` to tell whether the cable is plugged in. |
+| `charging-error-reason`                                              | String               | Cause of a charging error as reported by the vehicle, e.g. `NO_GRID_VOLTAGE`, `ERROR_LOCK` or `ERROR_CHARGING_SYSTEM`. Only set while `charging-state` is `CHARGING_ERROR`, `UNDEF` otherwise.                                                                            |
+| `charge-type`                                                        | String               | `AC`, `DC` or `OFF`.                                                                                                                                                                                                                                                      |
+| `plug-connection-state`                                              | String               | `CONNECTED` or `DISCONNECTED`.                                                                                                                                                                                                                                            |
+| `plug-lock-state`                                                    | String               | `LOCKED` or `UNLOCKED`.                                                                                                                                                                                                                                                   |
+| `charge-power`                                                       | Number:Power         | Current charge power.                                                                                                                                                                                                                                                     |
+| `charge-rate`                                                        | Number:Speed         | Charge rate in distance/hour.                                                                                                                                                                                                                                             |
+| `remaining-time`                                                     | Number:Time          | Remaining time to fully charged.                                                                                                                                                                                                                                          |
+| `fully-charged-at`                                                   | DateTime             | Estimated time fully charged.                                                                                                                                                                                                                                             |
+| `target-state-of-charge`                                             | Number:Dimensionless | Charging limit. Vehicles typically accept 50 to 100 % in steps of 10.                                                                                                                                                                                                     |
+| `preferred-charge-mode`                                              | String               | Charge mode, e.g. `MANUAL` or `TIMER`. Only the modes the vehicle reports as available are offered.                                                                                                                                                                       |
+| `max-charge-current`                                                 | String               | Maximum AC charge current, `REDUCED` or `MAXIMUM`. Only writable if the vehicle accepts these values, see [Unsupported Data and Operations](#unsupported-data-and-operations).                                                                                            |
+| `max-charge-current-ampere`                                          | Number               | Maximum AC charge current in ampere: 5, 10, 13 or 32. Only writable if the vehicle accepts a limit in ampere.                                                                                                                                                             |
+| `battery-care-mode-target`, `charging-care-mode`, `auto-unlock-plug` | various              | Read-only charging settings - not changeable through this API.                                                                                                                                                                                                            |
+| `charging-switch`                                                    | Switch               | Start/stop charging.                                                                                                                                                                                                                                                      |
+| `last-updated`                                                       | DateTime             | When charging status was last reported.                                                                                                                                                                                                                                   |
 
 ### Climate (`climate`)
 
@@ -380,6 +387,13 @@ or days old.
 The binding has not been released as part of openHAB yet, so there are no version numbers; the
 dates below refer to the entries in the [changelog](#changelog).
 
+### From the 2026-12-01 Version
+
+- `charging#max-charge-current` or `charging#max-charge-current-ampere` becomes writable, depending
+  on which one your vehicle accepts. Existing `vehicle` things get the semantic tags of the two
+  channels on the first start after the update; items that already have a semantic class keep it
+  (see [FAQ](#an-item-does-not-get-the-new-semantic-tags-of-its-channel)).
+
 ### From openHAB 5.2 to 5.3
 
 openHAB 5.3 replaced the HTTP client library (Jetty 9) that the binding uses by an incompatible
@@ -462,7 +476,15 @@ are not affected.
 
 ### 2026-12-24
 
-- Support openHAB 5.3 (Jetty 12). There is no change in functionality.
+- Support openHAB 5.3 (Jetty 12).
+- Support version 1.3.0 of the API contract.
+- The maximum charge current can be changed: `max-charge-current` or `max-charge-current-ampere` is
+  writable, depending on which one the vehicle accepts according to its `setChargingCurrent`
+  operation.
+- The auxiliary heating needs the S-PIN only as long as the API reports `requiresSpin` for it (which
+  it currently does for all vehicles).
+- Fix: a channel group of which only some channels existed was never completed, e.g. after an update
+  added channels to a group that was removed from the thing at that time.
 
 ### 2026-12-01
 
