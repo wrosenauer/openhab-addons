@@ -28,7 +28,7 @@
 		</channel-groups>
 
 		<properties>
-			<property name="thingTypeVersion">7</property>
+			<property name="thingTypeVersion">8</property>
 		</properties>
 
 		<config-description>

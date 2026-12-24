@@ -202,6 +202,52 @@
 			</update-channel>
 		</instruction-set>
 
+		<!-- doors, windows, sunroof, trunk and bonnet became Contact, lights became Switch -->
+		<instruction-set targetVersion="8">
+			<update-channel id="doors" groupIds="status">
+				<type>myskoda:doors</type>
+				<tags>
+					<point>Status</point>
+					<property>OpenState</property>
+				</tags>
+			</update-channel>
+			<update-channel id="windows" groupIds="status">
+				<type>myskoda:windows</type>
+				<tags>
+					<point>Status</point>
+					<property>OpenState</property>
+				</tags>
+			</update-channel>
+			<update-channel id="lights" groupIds="status">
+				<type>myskoda:lights</type>
+				<tags>
+					<point>Status</point>
+					<property>Light</property>
+				</tags>
+			</update-channel>
+			<update-channel id="sunroof" groupIds="status">
+				<type>myskoda:sunroof</type>
+				<tags>
+					<point>Status</point>
+					<property>OpenState</property>
+				</tags>
+			</update-channel>
+			<update-channel id="trunk" groupIds="status">
+				<type>myskoda:trunk</type>
+				<tags>
+					<point>Status</point>
+					<property>OpenState</property>
+				</tags>
+			</update-channel>
+			<update-channel id="bonnet" groupIds="status">
+				<type>myskoda:bonnet</type>
+				<tags>
+					<point>Status</point>
+					<property>OpenState</property>
+				</tags>
+			</update-channel>
+		</instruction-set>
+
 	</thing-type>
 
 </update:update-descriptions>

@@ -154,18 +154,23 @@ still reports the vehicle's previous value.
 
 ### Status (`status`)
 
-| Channel                 | Type   | Description                                        |
-|--------------------------|--------|-----------------------------------------------------|
-| `overall-doors-locked`   | String | Overall doors/trunk lock state.                     |
-| `locked`                 | Switch | Whether the vehicle is locked.                      |
-| `reliable-lock-status`   | String | Only reported by newer vehicles.                    |
-| `doors`                  | String | Whether any door is open.                           |
-| `windows`                | String | Whether any side window is open.                    |
-| `lights`                 | String | Whether any light is on.                            |
-| `sunroof`                | String | Sunroof state.                                      |
-| `trunk`                  | String | Trunk state.                                        |
-| `bonnet`                 | String | Bonnet state.                                       |
-| `last-updated`           | DateTime | When the vehicle last reported its status.        |
+| Channel                | Type     | Description                                                                         |
+|------------------------|----------|-------------------------------------------------------------------------------------|
+| `overall-doors-locked` | String   | Overall doors/trunk lock state: `YES`, `NO`, `OPENED`, `TRUNK_OPENED` or `UNKNOWN`. |
+| `locked`               | Switch   | Whether the vehicle is locked (read-only).                                          |
+| `reliable-lock-status` | String   | `LOCKED`, `UNLOCKED` or `UNKNOWN`. Only reported by newer vehicles.                 |
+| `doors`                | Contact  | `OPEN` if any door is open.                                                         |
+| `windows`              | Contact  | `OPEN` if any side window is open.                                                  |
+| `lights`               | Switch   | `ON` if any light is on (read-only).                                                |
+| `sunroof`              | Contact  | Sunroof state.                                                                      |
+| `trunk`                | Contact  | Trunk state.                                                                        |
+| `bonnet`               | Contact  | Bonnet state.                                                                       |
+| `last-updated`         | DateTime | When the vehicle last reported its status.                                          |
+
+The Contact and Switch channels are `UNDEF` when the vehicle reports the status as unknown, or as
+unsupported (e.g. the sunroof of a vehicle without one). Škoda may add further values over time;
+these are `UNDEF` as well, and the DEBUG log shows the value. To use these channels with other item
+types, see the [FAQ](#how-do-i-use-the-doors-or-lights-with-another-item-type).
 
 ### Odometer (`odometer`)
 
@@ -304,6 +309,7 @@ Bridge myskoda:account:home "MySkoda Account" [ apiKey="xxxxxxxx-xxxx-xxxx-xxxx-
 
 ```java
 Switch      MySkoda_Locked            "Locked"                { channel="myskoda:vehicle:home:mycar:status#locked" }
+Contact     MySkoda_Doors             "Doors"                 { channel="myskoda:vehicle:home:mycar:status#doors" }
 Number:Length MySkoda_Mileage         "Mileage [%.0f %unit%]" { channel="myskoda:vehicle:home:mycar:odometer#mileage" }
 Number:Dimensionless MySkoda_SoC      "State of Charge [%.0f %%]" { channel="myskoda:vehicle:home:mycar:charging#state-of-charge" }
 Number:Dimensionless MySkoda_Limit    "Charging Limit [%.0f %%]" { channel="myskoda:vehicle:home:mycar:charging#target-state-of-charge" }
@@ -367,6 +373,28 @@ semantic class in the item settings, or remove its semantic tags and restart ope
 adds the channel's current tags. Unlinking and linking the item again does not help, because
 removing a link only removes the channel's _current_ tags.
 
+### How do I use the doors or lights with another item type?
+
+The binding uses Contact for everything that is open or closed and Switch for the lock and the
+lights, so the items work without conversion in the UI, in groups (e.g. `Group:Contact:OR(OPEN,CLOSED)`)
+and in rules. String is only used for `overall-doors-locked` and `reliable-lock-status`, which
+have more values or repeat another channel.
+
+If you need another item type, convert the value with the `MAP` profile. Install the Map
+Transformation add-on and set the profile on the link:
+
+```java
+// Switch that is ON while a door is open
+Switch MySkoda_DoorsOpen   "Doors Open"      { channel="myskoda:vehicle:home:mycar:status#doors" [ profile="transform:MAP", function="|OPEN=ON;CLOSED=OFF" ] }
+// text of your choice
+String MySkoda_WindowsText "Windows [%s]"    { channel="myskoda:vehicle:home:mycar:status#windows" [ profile="transform:MAP", function="|OPEN=open;CLOSED=closed;UNDEF=unknown" ] }
+String MySkoda_LightsText  "Lights [%s]"     { channel="myskoda:vehicle:home:mycar:status#lights" [ profile="transform:MAP", function="|ON=on;OFF=off;UNDEF=unknown" ] }
+// Contact from a String channel: any door, the bonnet or the trunk is open
+Contact MySkoda_AnyOpen    "Vehicle Open"    { channel="myskoda:vehicle:home:mycar:status#overall-doors-locked" [ profile="transform:MAP", function="|YES=CLOSED;NO=CLOSED;OPENED=OPEN;TRUNK_OPENED=OPEN;UNKNOWN=UNDEF" ] }
+```
+
+For items managed in the Main UI, select the profile `MAP` on the link and enter the same function.
+
 ### Is a setting read-only on purpose?
 
 Check the item in the REST API (Developer Tools → API Explorer, `GET /rest/items/{itemName}`).
@@ -389,6 +417,13 @@ dates below refer to the entries in the [changelog](#changelog).
 
 ### From the 2026-12-01 Version
 
+- **The item types of six status channels changed**: `doors`, `windows`, `sunroof`, `trunk` and
+  `bonnet` are now Contact, `lights` is now Switch. Existing `vehicle` things are converted on the
+  first start after the update, but String items linked to these channels are no longer updated.
+  Create the items again as Contact or Switch, or keep String items and convert the value with a
+  profile (see [FAQ](#how-do-i-use-the-doors-or-lights-with-another-item-type)). Rules must compare
+  with the states `OPEN`, `CLOSED`, `ON` and `OFF` instead of texts, and with `UNDEF` instead of
+  `UNKNOWN` and `UNSUPPORTED`.
 - `charging#max-charge-current` or `charging#max-charge-current-ampere` becomes writable, depending
   on which one your vehicle accepts. Existing `vehicle` things get the semantic tags of the two
   channels on the first start after the update; items that already have a semantic class keep it
@@ -481,6 +516,8 @@ are not affected.
 - The maximum charge current can be changed: `max-charge-current` or `max-charge-current-ampere` is
   writable, depending on which one the vehicle accepts according to its `setChargingCurrent`
   operation.
+- The status channels `doors`, `windows`, `sunroof`, `trunk` and `bonnet` are Contact and `lights` is
+  Switch instead of String, like `locked` already was. Unknown, unsupported and new values are `UNDEF`.
 - The auxiliary heating needs the S-PIN only as long as the API reports `requiresSpin` for it (which
   it currently does for all vehicles).
 - Fix: a channel group of which only some channels existed was never completed, e.g. after an update

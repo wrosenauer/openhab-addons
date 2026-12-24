@@ -59,97 +59,59 @@
 		</state>
 	</channel-type>
 	<channel-type id="doors">
-		<item-type>String</item-type>
+		<item-type>Contact</item-type>
 		<label>Doors</label>
 		<tags>
 			<point>Status</point>
 			<property>OpenState</property>
 		</tags>
-		<state readOnly="true">
-			<options>
-				<option value="OPEN">Open</option>
-				<option value="CLOSED">Closed</option>
-				<option value="UNKNOWN">Unknown</option>
-			</options>
-		</state>
+		<state readOnly="true"/>
 	</channel-type>
 	<channel-type id="windows">
-		<item-type>String</item-type>
+		<item-type>Contact</item-type>
 		<label>Windows</label>
 		<description>Aggregated over the side windows; the sunroof is reported separately.</description>
 		<tags>
 			<point>Status</point>
 			<property>OpenState</property>
 		</tags>
-		<state readOnly="true">
-			<options>
-				<option value="OPEN">Open</option>
-				<option value="CLOSED">Closed</option>
-				<option value="UNKNOWN">Unknown</option>
-				<option value="UNSUPPORTED">Unsupported</option>
-			</options>
-		</state>
+		<state readOnly="true"/>
 	</channel-type>
 	<channel-type id="lights">
-		<item-type>String</item-type>
+		<item-type>Switch</item-type>
 		<label>Lights</label>
 		<tags>
 			<point>Status</point>
 			<property>Light</property>
 		</tags>
-		<state readOnly="true">
-			<options>
-				<option value="ON">On</option>
-				<option value="OFF">Off</option>
-				<option value="UNKNOWN">Unknown</option>
-			</options>
-		</state>
+		<state readOnly="true"/>
 	</channel-type>
 	<channel-type id="sunroof" advanced="true">
-		<item-type>String</item-type>
+		<item-type>Contact</item-type>
 		<label>Sunroof</label>
 		<tags>
 			<point>Status</point>
 			<property>OpenState</property>
 		</tags>
-		<state readOnly="true">
-			<options>
-				<option value="OPEN">Open</option>
-				<option value="CLOSED">Closed</option>
-				<option value="UNKNOWN">Unknown</option>
-				<option value="UNSUPPORTED">Unsupported</option>
-			</options>
-		</state>
+		<state readOnly="true"/>
 	</channel-type>
 	<channel-type id="trunk" advanced="true">
-		<item-type>String</item-type>
+		<item-type>Contact</item-type>
 		<label>Trunk</label>
 		<tags>
 			<point>Status</point>
 			<property>OpenState</property>
 		</tags>
-		<state readOnly="true">
-			<options>
-				<option value="OPEN">Open</option>
-				<option value="CLOSED">Closed</option>
-				<option value="UNKNOWN">Unknown</option>
-			</options>
-		</state>
+		<state readOnly="true"/>
 	</channel-type>
 	<channel-type id="bonnet" advanced="true">
-		<item-type>String</item-type>
+		<item-type>Contact</item-type>
 		<label>Bonnet</label>
 		<tags>
 			<point>Status</point>
 			<property>OpenState</property>
 		</tags>
-		<state readOnly="true">
-			<options>
-				<option value="OPEN">Open</option>
-				<option value="CLOSED">Closed</option>
-				<option value="UNKNOWN">Unknown</option>
-			</options>
-		</state>
+		<state readOnly="true"/>
 	</channel-type>
 	<channel-type id="status-last-updated" advanced="true">
 		<item-type>DateTime</item-type>

@@ -68,6 +68,7 @@ import org.openhab.binding.myskoda.internal.config.MySkodaVehicleConfiguration;
 import org.openhab.core.library.types.DateTimeType;
 import org.openhab.core.library.types.DecimalType;
 import org.openhab.core.library.types.OnOffType;
+import org.openhab.core.library.types.OpenClosedType;
 import org.openhab.core.library.types.PointType;
 import org.openhab.core.library.types.QuantityType;
 import org.openhab.core.library.types.StringType;
@@ -116,6 +117,13 @@ import com.google.gson.JsonPrimitive;
 public class MySkodaVehicleHandler extends BaseThingHandler {
 
     private static final Set<String> AUXILIARY_START_MODES = Set.of("HEATING", "VENTILATION");
+
+    private static final Map<String, State> LOCKED_STATES = Map.of("YES", OnOffType.ON, "NO", OnOffType.OFF);
+    private static final Map<String, State> OPEN_STATES = Map.of("OPEN", OpenClosedType.OPEN, "CLOSED",
+            OpenClosedType.CLOSED);
+    private static final Map<String, State> LIGHT_STATES = Map.of("ON", OnOffType.ON, "OFF", OnOffType.OFF);
+    // the status values without a state of their own; empty if the vehicle does not report the status
+    private static final Set<String> UNDEFINED_STATUS_VALUES = Set.of("", "UNKNOWN", "UNSUPPORTED");
 
     /**
      * A channel that accepts commands, and the operation it needs. A control (a start/stop switch)
@@ -566,34 +574,44 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
         return null;
     }
 
-    private void updateStatusGroup(@Nullable VehicleStatus status) {
+    /**
+     * Update the channels of the status group. Package-private for tests.
+     */
+    void updateStatusGroup(@Nullable VehicleStatus status) {
         if (status == null) {
             return;
         }
         OverallVehicleStatus overall = status.overall;
         if (overall != null) {
             updateState(channel(GROUP_STATUS, CHANNEL_OVERALL_DOORS_LOCKED), stringOrUndef(overall.doorsLocked));
-            updateState(channel(GROUP_STATUS, CHANNEL_LOCKED), lockedState(overall.locked));
+            updateStatusChannel(CHANNEL_LOCKED, overall.locked, LOCKED_STATES);
             updateState(channel(GROUP_STATUS, CHANNEL_RELIABLE_LOCK_STATUS), stringOrUndef(overall.reliableLockStatus));
-            updateState(channel(GROUP_STATUS, CHANNEL_DOORS), stringOrUndef(overall.doors));
-            updateState(channel(GROUP_STATUS, CHANNEL_WINDOWS), stringOrUndef(overall.windows));
-            updateState(channel(GROUP_STATUS, CHANNEL_LIGHTS), stringOrUndef(overall.lights));
+            updateStatusChannel(CHANNEL_DOORS, overall.doors, OPEN_STATES);
+            updateStatusChannel(CHANNEL_WINDOWS, overall.windows, OPEN_STATES);
+            updateStatusChannel(CHANNEL_LIGHTS, overall.lights, LIGHT_STATES);
         }
         VehicleStatusDetail detail = status.detail;
         if (detail != null) {
-            updateState(channel(GROUP_STATUS, CHANNEL_SUNROOF), stringOrUndef(detail.sunroof));
-            updateState(channel(GROUP_STATUS, CHANNEL_TRUNK), stringOrUndef(detail.trunk));
-            updateState(channel(GROUP_STATUS, CHANNEL_BONNET), stringOrUndef(detail.bonnet));
+            updateStatusChannel(CHANNEL_SUNROOF, detail.sunroof, OPEN_STATES);
+            updateStatusChannel(CHANNEL_TRUNK, detail.trunk, OPEN_STATES);
+            updateStatusChannel(CHANNEL_BONNET, detail.bonnet, OPEN_STATES);
         }
         updateState(channel(GROUP_STATUS, CHANNEL_LAST_UPDATED), dateTimeOrUndef(status.carCapturedTimestamp));
     }
 
-    private State lockedState(String locked) {
-        return switch (locked) {
-            case "YES" -> OnOffType.ON;
-            case "NO" -> OnOffType.OFF;
-            default -> UnDefType.UNDEF;
-        };
+    /**
+     * Update a channel with the state its value stands for, or {@code UNDEF} if there is none. The API
+     * may add values over time; these are logged, as {@code UNDEF} does not tell them apart.
+     */
+    private void updateStatusChannel(String channelId, String value, Map<String, State> states) {
+        State state = states.get(value);
+        if (state == null) {
+            if (!UNDEFINED_STATUS_VALUES.contains(value)) {
+                logger.debug("Vehicle {} reports the unexpected value '{}' for {}", config.vin, value, channelId);
+            }
+            state = UnDefType.UNDEF;
+        }
+        updateState(channel(GROUP_STATUS, channelId), state);
     }
 
     private void updateOdometerGroup(@Nullable Odometer odometer) {
