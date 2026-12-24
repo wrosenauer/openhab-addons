@@ -35,8 +35,8 @@
 		<label>At Profile Location</label>
 		<description>Whether the vehicle is at the location of this charging profile.</description>
 		<tags>
-			<tag>Status</tag>
-			<tag>Presence</tag>
+			<point>Status</point>
+			<property>Presence</property>
 		</tags>
 		<state readOnly="true"/>
 	</channel-type>
@@ -54,8 +54,8 @@
 		<description>Target state of charge of this charging profile.</description>
 		<category>Battery</category>
 		<tags>
-			<tag>Setpoint</tag>
-			<tag>Level</tag>
+			<point>Setpoint</point>
+			<property>Level</property>
 		</tags>
 		<state pattern="%.0f %%" min="50" max="100" step="10"/>
 	</channel-type>
@@ -64,8 +64,8 @@
 		<label>Profile Max AC Charge Current</label>
 		<description>Charge current used when charging starts at this profile's location.</description>
 		<tags>
-			<tag>Control</tag>
-			<tag>Current</tag>
+			<point>Control</point>
+			<property>Current</property>
 		</tags>
 		<state>
 			<options>
@@ -78,8 +78,8 @@
 		<item-type>String</item-type>
 		<label>Profile Auto Unlock Plug When Charged</label>
 		<tags>
-			<tag>Control</tag>
-			<tag>Mode</tag>
+			<point>Control</point>
+			<property>Mode</property>
 		</tags>
 		<state>
 			<options>
@@ -94,8 +94,8 @@
 		<description>Charge immediately, regardless of the profile's timers, while the battery is below the minimum state of
 			charge.</description>
 		<tags>
-			<tag>Control</tag>
-			<tag>Enabled</tag>
+			<point>Control</point>
+			<property>Enabled</property>
 		</tags>
 	</channel-type>
 	<channel-type id="min-state-of-charge" advanced="true">
@@ -104,8 +104,8 @@
 		<description>Battery level below which charging starts immediately, if enabled.</description>
 		<category>Battery</category>
 		<tags>
-			<tag>Setpoint</tag>
-			<tag>Level</tag>
+			<point>Setpoint</point>
+			<property>Level</property>
 		</tags>
 		<state pattern="%.0f %%" min="0" max="100"/>
 	</channel-type>

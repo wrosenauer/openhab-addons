@@ -21,6 +21,9 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jetty.client.HttpClient;
@@ -35,7 +38,7 @@ import com.sun.net.httpserver.HttpServer;
 /**
  * Tests {@link MySkodaApiClient} with a real Jetty {@link HttpClient} against a local server that
  * answers like the API does for a rejected key: {@code 401} with a problem body, but without a
- * {@code WWW-Authenticate} header.
+ * {@code WWW-Authenticate} header, and checks what is sent over the wire.
  *
  * @author Wolfgang Rosenauer - Initial contribution
  */
@@ -82,6 +85,29 @@ class MySkodaApiClientHttpTest {
 
         assertThat(exception.isExpired(), is(true));
         assertThat(exception.getMessage(), containsString("expired"));
+    }
+
+    @Test
+    void sendsKeyAndJsonBody() throws Exception {
+        Map<String, List<String>> received = new ConcurrentHashMap<>();
+        server.createContext("/api/", exchange -> {
+            for (String name : List.of("X-API-Key", "Accept", "Content-Type")) {
+                received.put(name, exchange.getRequestHeaders().getOrDefault(name, List.of()));
+            }
+            received.put("request", List.of(exchange.getRequestMethod(), exchange.getRequestURI().toString(),
+                    new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)));
+            exchange.sendResponseHeaders(202, -1);
+            exchange.close();
+        });
+        MySkodaApiClient client = new MySkodaApiClient(httpClient, "key", baseUrl);
+
+        client.setChargingLimit("TMBJB9NY5RF999999", 80);
+
+        assertThat(received.get("X-API-Key"), is(List.of("key")));
+        assertThat(received.get("Accept"), is(List.of("application/json")));
+        assertThat(received.get("Content-Type"), is(List.of("application/json")));
+        assertThat(received.get("request"), is(List.of("PUT", "/api/v1/vehicles/TMBJB9NY5RF999999/charging/limit",
+                "{\"targetStateOfChargeInPercent\":80}")));
     }
 
     @Test

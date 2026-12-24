@@ -40,8 +40,8 @@
 		<label>State of Charge</label>
 		<category>Battery</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Energy</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state pattern="%.0f %%" readOnly="true"/>
 	</channel-type>
@@ -55,8 +55,8 @@
 		<item-type>String</item-type>
 		<label>Charging State</label>
 		<tags>
-			<tag>Status</tag>
-			<tag>Mode</tag>
+			<point>Status</point>
+			<property>Mode</property>
 		</tags>
 		<state readOnly="true">
 			<options>
@@ -75,8 +75,8 @@
 		<label>Charging Error Reason</label>
 		<description>Cause of the charging error the vehicle reports. Only set while the charging state is a charging error.</description>
 		<tags>
-			<tag>Status</tag>
-			<tag>Energy</tag>
+			<point>Status</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true">
 			<options>
@@ -117,8 +117,8 @@
 		<label>Plug Connection State</label>
 		<description>Whether the charging cable is connected to the vehicle.</description>
 		<tags>
-			<tag>Status</tag>
-			<tag>Energy</tag>
+			<point>Status</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true">
 			<options>
@@ -169,8 +169,8 @@
 		<description>Charging limit. Vehicles typically accept values between 50 and 100 % in steps of 10.</description>
 		<category>Battery</category>
 		<tags>
-			<tag>Setpoint</tag>
-			<tag>Level</tag>
+			<point>Setpoint</point>
+			<property>Level</property>
 		</tags>
 		<state pattern="%.0f %%" min="50" max="100" step="10"/>
 	</channel-type>
@@ -185,8 +185,8 @@
 		<label>Preferred Charge Mode</label>
 		<description>Charge mode. The options are narrowed to the modes the vehicle reports as available.</description>
 		<tags>
-			<tag>Control</tag>
-			<tag>Mode</tag>
+			<point>Control</point>
+			<property>Mode</property>
 		</tags>
 		<state>
 			<options>
@@ -240,8 +240,8 @@
 		<label>Charging</label>
 		<description>Start or stop charging.</description>
 		<tags>
-			<tag>Switch</tag>
-			<tag>Energy</tag>
+			<point>Switch</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="false"/>
 	</channel-type>

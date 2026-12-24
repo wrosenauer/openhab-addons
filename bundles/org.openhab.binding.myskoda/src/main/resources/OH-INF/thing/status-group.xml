@@ -41,8 +41,8 @@
 		<description>Locked status of the vehicle.</description>
 		<category>Lock</category>
 		<tags>
-			<tag>Status</tag>
-			<tag>LockState</tag>
+			<point>Status</point>
+			<property>LockState</property>
 		</tags>
 		<state readOnly="true"/>
 	</channel-type>
@@ -62,8 +62,8 @@
 		<item-type>String</item-type>
 		<label>Doors</label>
 		<tags>
-			<tag>Status</tag>
-			<tag>OpenState</tag>
+			<point>Status</point>
+			<property>OpenState</property>
 		</tags>
 		<state readOnly="true">
 			<options>
@@ -78,8 +78,8 @@
 		<label>Windows</label>
 		<description>Aggregated over the side windows; the sunroof is reported separately.</description>
 		<tags>
-			<tag>Status</tag>
-			<tag>OpenState</tag>
+			<point>Status</point>
+			<property>OpenState</property>
 		</tags>
 		<state readOnly="true">
 			<options>
@@ -94,8 +94,8 @@
 		<item-type>String</item-type>
 		<label>Lights</label>
 		<tags>
-			<tag>Status</tag>
-			<tag>Light</tag>
+			<point>Status</point>
+			<property>Light</property>
 		</tags>
 		<state readOnly="true">
 			<options>
@@ -109,8 +109,8 @@
 		<item-type>String</item-type>
 		<label>Sunroof</label>
 		<tags>
-			<tag>Status</tag>
-			<tag>OpenState</tag>
+			<point>Status</point>
+			<property>OpenState</property>
 		</tags>
 		<state readOnly="true">
 			<options>
@@ -125,8 +125,8 @@
 		<item-type>String</item-type>
 		<label>Trunk</label>
 		<tags>
-			<tag>Status</tag>
-			<tag>OpenState</tag>
+			<point>Status</point>
+			<property>OpenState</property>
 		</tags>
 		<state readOnly="true">
 			<options>
@@ -140,8 +140,8 @@
 		<item-type>String</item-type>
 		<label>Bonnet</label>
 		<tags>
-			<tag>Status</tag>
-			<tag>OpenState</tag>
+			<point>Status</point>
+			<property>OpenState</property>
 		</tags>
 		<state readOnly="true">
 			<options>

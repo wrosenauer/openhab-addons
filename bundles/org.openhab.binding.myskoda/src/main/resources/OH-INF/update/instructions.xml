@@ -93,29 +93,29 @@
 			<update-channel id="target-state-of-charge" groupIds="charging">
 				<type>myskoda:target-state-of-charge</type>
 				<tags>
-					<tag>Setpoint</tag>
-					<tag>Level</tag>
+					<point>Setpoint</point>
+					<property>Level</property>
 				</tags>
 			</update-channel>
 			<update-channel id="preferred-charge-mode" groupIds="charging">
 				<type>myskoda:preferred-charge-mode</type>
 				<tags>
-					<tag>Control</tag>
-					<tag>Mode</tag>
+					<point>Control</point>
+					<property>Mode</property>
 				</tags>
 			</update-channel>
 			<update-channel id="target-temperature" groupIds="climate">
 				<type>myskoda:target-temperature</type>
 				<tags>
-					<tag>Setpoint</tag>
-					<tag>Temperature</tag>
+					<point>Setpoint</point>
+					<property>Temperature</property>
 				</tags>
 			</update-channel>
 			<update-channel id="without-external-power" groupIds="climate">
 				<type>myskoda:without-external-power</type>
 				<tags>
-					<tag>Control</tag>
-					<tag>Airconditioning</tag>
+					<point>Control</point>
+					<property>Airconditioning</property>
 				</tags>
 			</update-channel>
 			<update-channel id="window-heating-front" groupIds="climate">
@@ -129,57 +129,57 @@
 			<update-channel id="auxiliary-target-temperature" groupIds="auxiliaryHeating">
 				<type>myskoda:target-temperature</type>
 				<tags>
-					<tag>Setpoint</tag>
-					<tag>Temperature</tag>
+					<point>Setpoint</point>
+					<property>Temperature</property>
 				</tags>
 			</update-channel>
 			<update-channel id="start-mode" groupIds="auxiliaryHeating">
 				<type>myskoda:auxiliary-start-mode</type>
 				<tags>
-					<tag>Control</tag>
-					<tag>Mode</tag>
+					<point>Control</point>
+					<property>Mode</property>
 				</tags>
 			</update-channel>
 			<update-channel id="duration" groupIds="auxiliaryHeating">
 				<type>myskoda:auxiliary-duration</type>
 				<tags>
-					<tag>Setpoint</tag>
-					<tag>Duration</tag>
+					<point>Setpoint</point>
+					<property>Duration</property>
 				</tags>
 			</update-channel>
 			<update-channel id="target-state-of-charge" groupIds="chargingProfile">
 				<type>myskoda:profile-target-state-of-charge</type>
 				<tags>
-					<tag>Setpoint</tag>
-					<tag>Level</tag>
+					<point>Setpoint</point>
+					<property>Level</property>
 				</tags>
 			</update-channel>
 			<update-channel id="max-charge-current" groupIds="chargingProfile">
 				<type>myskoda:profile-max-charge-current</type>
 				<tags>
-					<tag>Control</tag>
-					<tag>Current</tag>
+					<point>Control</point>
+					<property>Current</property>
 				</tags>
 			</update-channel>
 			<update-channel id="auto-unlock-plug" groupIds="chargingProfile">
 				<type>myskoda:profile-auto-unlock-plug</type>
 				<tags>
-					<tag>Control</tag>
-					<tag>Mode</tag>
+					<point>Control</point>
+					<property>Mode</property>
 				</tags>
 			</update-channel>
 			<update-channel id="min-state-of-charge-enabled" groupIds="chargingProfile">
 				<type>myskoda:min-state-of-charge-enabled</type>
 				<tags>
-					<tag>Control</tag>
-					<tag>Enabled</tag>
+					<point>Control</point>
+					<property>Enabled</property>
 				</tags>
 			</update-channel>
 			<update-channel id="min-state-of-charge" groupIds="chargingProfile">
 				<type>myskoda:min-state-of-charge</type>
 				<tags>
-					<tag>Setpoint</tag>
-					<tag>Level</tag>
+					<point>Setpoint</point>
+					<property>Level</property>
 				</tags>
 			</update-channel>
 		</instruction-set>

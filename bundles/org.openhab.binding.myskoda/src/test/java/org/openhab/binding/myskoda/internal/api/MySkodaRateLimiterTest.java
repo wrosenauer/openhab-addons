@@ -31,7 +31,7 @@ class MySkodaRateLimiterTest {
     @Test
     void allowsCallsWhenQuotaRemains() {
         MySkodaRateLimiter limiter = new MySkodaRateLimiter();
-        HttpFields headers = new HttpFields();
+        HttpFields.Mutable headers = HttpFields.build();
         headers.add("RateLimit-Remaining", "5");
         headers.add("RateLimit-Reset", "3600");
 
@@ -43,7 +43,7 @@ class MySkodaRateLimiterTest {
     @Test
     void blocksFurtherCallsWhenQuotaExhausted() {
         MySkodaRateLimiter limiter = new MySkodaRateLimiter();
-        HttpFields headers = new HttpFields();
+        HttpFields.Mutable headers = HttpFields.build();
         headers.add("RateLimit-Remaining", "0");
         headers.add("RateLimit-Reset", "3600");
 
@@ -55,7 +55,7 @@ class MySkodaRateLimiterTest {
     @Test
     void blocksFurtherCallsAfterRateLimitedResponse() {
         MySkodaRateLimiter limiter = new MySkodaRateLimiter();
-        HttpFields headers = new HttpFields();
+        HttpFields.Mutable headers = HttpFields.build();
         headers.add("Retry-After", "120");
 
         limiter.onRateLimited(headers);
@@ -66,7 +66,7 @@ class MySkodaRateLimiterTest {
     @Test
     void ignoresUnparsableHeaders() {
         MySkodaRateLimiter limiter = new MySkodaRateLimiter();
-        HttpFields headers = new HttpFields();
+        HttpFields.Mutable headers = HttpFields.build();
         headers.add("RateLimit-Remaining", "not-a-number");
         headers.add("RateLimit-Reset", "also-not-a-number");
 

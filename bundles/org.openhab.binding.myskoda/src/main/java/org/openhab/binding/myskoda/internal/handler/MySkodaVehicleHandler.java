@@ -241,12 +241,11 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
     public void initialize() {
         config = getConfigAs(MySkodaVehicleConfiguration.class);
         if (config.vin.isBlank()) {
-            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR, "@text/myskoda.vehicle.no-vin");
+            updateStatus(ThingStatusDetail.CONFIGURATION_ERROR, "@text/myskoda.vehicle.no-vin");
             return;
         }
         if (config.refreshInterval < 1) {
-            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR,
-                    "@text/myskoda.vehicle.invalid-refresh-interval");
+            updateStatus(ThingStatusDetail.CONFIGURATION_ERROR, "@text/myskoda.vehicle.invalid-refresh-interval");
             return;
         }
         updateStatus(ThingStatus.UNKNOWN);
@@ -299,7 +298,6 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
             ThingStatusInfo status = getThing().getStatusInfo();
             boolean heldOffline = status.getStatus() == ThingStatus.OFFLINE
                     && (status.getStatusDetail() == ThingStatusDetail.BRIDGE_OFFLINE
-                            || status.getStatusDetail() == ThingStatusDetail.BRIDGE_UNINITIALIZED
                             || status.getStatusDetail() == ThingStatusDetail.CONFIGURATION_ERROR);
             synchronized (this) {
                 if (heldOffline && pollingJob != null) {
@@ -307,7 +305,7 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
                 }
             }
         } else if (bridgeStatusInfo.getStatus() == ThingStatus.OFFLINE) {
-            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.BRIDGE_OFFLINE);
+            updateStatus(ThingStatusDetail.BRIDGE_OFFLINE);
         }
     }
 
@@ -322,21 +320,22 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
     private void updateData() {
         MySkodaAccountHandler accountHandler = getAccountHandler();
         if (accountHandler == null) {
-            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.BRIDGE_UNINITIALIZED);
+            // not BRIDGE_UNINITIALIZED: its status UNINITIALIZED would cut this handler off from the
+            // bridge status updates it needs to recover
+            updateStatus(ThingStatusDetail.BRIDGE_OFFLINE);
             return;
         }
         MySkodaApiClient apiClient = accountHandler.getApiClient();
         if (apiClient == null) {
             // the bridge has no usable API key; bridgeStatusChanged polls again once it has
-            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.BRIDGE_OFFLINE);
+            updateStatus(ThingStatusDetail.BRIDGE_OFFLINE);
             return;
         }
         try {
             VehicleResponse response = apiClient.getVehicle(config.vin);
             Vehicle vehicle = response.vehicle;
             if (vehicle == null) {
-                updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.COMMUNICATION_ERROR,
-                        "@text/myskoda.vehicle.empty-response");
+                updateStatus(ThingStatusDetail.COMMUNICATION_ERROR, "@text/myskoda.vehicle.empty-response");
                 return;
             }
             updateStatus(ThingStatus.ONLINE);
@@ -356,20 +355,20 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
             updateChargingProfileGroup(vehicle.chargingProfiles);
         } catch (MySkodaAuthException e) {
             accountHandler.reportAuthError(e);
-            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR, e.getMessage());
+            updateStatus(ThingStatusDetail.CONFIGURATION_ERROR, e.getMessage());
         } catch (MySkodaRateLimitException e) {
             logger.debug("MySkoda API rate limit hit while polling {}: {}", config.vin, e.getMessage());
-            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.COMMUNICATION_ERROR, e.getMessage());
+            updateStatus(ThingStatusDetail.COMMUNICATION_ERROR, e.getMessage());
         } catch (MySkodaApiException e) {
             logger.debug("Error updating MySkoda vehicle {}", config.vin, e);
-            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.COMMUNICATION_ERROR, e.getMessage());
+            updateStatus(ThingStatusDetail.COMMUNICATION_ERROR, e.getMessage());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (RuntimeException e) {
             // an exception escaping a scheduled job cancels all its later runs, freezing the thing
             logger.warn("Unexpected error updating MySkoda vehicle {}: {}", config.vin, e.toString());
             logger.debug("Unexpected error details", e);
-            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.COMMUNICATION_ERROR, e.toString());
+            updateStatus(ThingStatusDetail.COMMUNICATION_ERROR, e.toString());
         }
     }
 
@@ -1025,7 +1024,7 @@ public class MySkodaVehicleHandler extends BaseThingHandler {
             }
         } catch (MySkodaAuthException e) {
             accountHandler.reportAuthError(e);
-            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR, e.getMessage());
+            updateStatus(ThingStatusDetail.CONFIGURATION_ERROR, e.getMessage());
         } catch (MySkodaRateLimitException e) {
             logger.warn("Cannot send command {} to {} for vehicle {}: {}", command, channelUID, config.vin,
                     e.getMessage());

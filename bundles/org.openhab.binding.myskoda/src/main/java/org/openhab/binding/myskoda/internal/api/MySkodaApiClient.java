@@ -20,11 +20,11 @@ import java.util.concurrent.TimeoutException;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
+import org.eclipse.jetty.client.ContentResponse;
 import org.eclipse.jetty.client.HttpClient;
+import org.eclipse.jetty.client.Request;
+import org.eclipse.jetty.client.StringRequestContent;
 import org.eclipse.jetty.client.WWWAuthenticationProtocolHandler;
-import org.eclipse.jetty.client.api.ContentResponse;
-import org.eclipse.jetty.client.api.Request;
-import org.eclipse.jetty.client.util.StringContentProvider;
 import org.eclipse.jetty.http.HttpMethod;
 import org.openhab.binding.myskoda.internal.api.dto.ChargeMode;
 import org.openhab.binding.myskoda.internal.api.dto.ChargingLimit;
@@ -211,11 +211,10 @@ public class MySkodaApiClient {
         rateLimiter.checkAllowed();
 
         Request request = httpClient.newRequest(baseUrl + path).method(method)
-                .timeout(REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS).header("X-API-Key", apiKey)
-                .header("Accept", "application/json");
+                .timeout(REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                .headers(headers -> headers.put("X-API-Key", apiKey).put("Accept", "application/json"));
         if (jsonBody != null) {
-            request = request.header("Content-Type", "application/json")
-                    .content(new StringContentProvider(jsonBody, "utf-8"));
+            request = request.body(new StringRequestContent("application/json", jsonBody));
         }
 
         ContentResponse response;

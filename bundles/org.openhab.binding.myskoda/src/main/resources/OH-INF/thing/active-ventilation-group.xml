@@ -18,7 +18,7 @@
 		<item-type>String</item-type>
 		<label>Active Ventilation State</label>
 		<tags>
-			<tag>Status</tag>
+			<point>Status</point>
 		</tags>
 		<state readOnly="true">
 			<options>
@@ -42,7 +42,7 @@
 		<label>Active Ventilation</label>
 		<description>Start or stop the active ventilation.</description>
 		<tags>
-			<tag>Switch</tag>
+			<point>Switch</point>
 		</tags>
 		<state readOnly="false"/>
 	</channel-type>

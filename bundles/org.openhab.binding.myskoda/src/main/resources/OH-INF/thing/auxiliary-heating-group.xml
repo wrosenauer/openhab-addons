@@ -23,7 +23,7 @@
 		<item-type>String</item-type>
 		<label>Auxiliary Heating State</label>
 		<tags>
-			<tag>Status</tag>
+			<point>Status</point>
 		</tags>
 		<state readOnly="true">
 			<options>
@@ -43,8 +43,8 @@
 			choose
 			the start mode.</description>
 		<tags>
-			<tag>Control</tag>
-			<tag>Mode</tag>
+			<point>Control</point>
+			<property>Mode</property>
 		</tags>
 		<state>
 			<options>
@@ -59,8 +59,8 @@
 		<description>Duration the auxiliary heating runs for. Sent with the next auxiliary heating start.</description>
 		<category>Time</category>
 		<tags>
-			<tag>Setpoint</tag>
-			<tag>Duration</tag>
+			<point>Setpoint</point>
+			<property>Duration</property>
 		</tags>
 		<state pattern="%d %unit%" min="0" max="3600" step="60"/>
 	</channel-type>
@@ -77,7 +77,7 @@
 			the vehicle
 			thing.</description>
 		<tags>
-			<tag>Switch</tag>
+			<point>Switch</point>
 		</tags>
 		<state readOnly="false"/>
 	</channel-type>

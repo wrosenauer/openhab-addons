@@ -21,19 +21,21 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.nio.ByteBuffer;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
+import org.eclipse.jetty.client.ContentResponse;
 import org.eclipse.jetty.client.HttpClient;
-import org.eclipse.jetty.client.api.ContentProvider;
-import org.eclipse.jetty.client.api.ContentResponse;
-import org.eclipse.jetty.client.api.Request;
+import org.eclipse.jetty.client.Request;
+import org.eclipse.jetty.client.StringRequestContent;
 import org.eclipse.jetty.http.HttpFields;
 import org.eclipse.jetty.http.HttpMethod;
+import org.eclipse.jetty.io.Content;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -76,8 +78,8 @@ class MySkodaApiClientTest {
         when(httpClientMock.newRequest(anyString())).thenReturn(requestMock);
         when(requestMock.method(any(HttpMethod.class))).thenReturn(requestMock);
         when(requestMock.timeout(anyLong(), any())).thenReturn(requestMock);
-        when(requestMock.header(anyString(), anyString())).thenReturn(requestMock);
-        when(requestMock.content(any())).thenReturn(requestMock);
+        when(requestMock.headers(any())).thenReturn(requestMock);
+        when(requestMock.body(any())).thenReturn(requestMock);
         when(requestMock.send()).thenReturn(contentResponseMock);
 
         client = new MySkodaApiClient(httpClientMock, "test-api-key");
@@ -88,7 +90,7 @@ class MySkodaApiClientTest {
         when(contentResponseMock.getStatus()).thenReturn(200);
         when(contentResponseMock.getContentAsString())
                 .thenReturn("{\"vehicle\":{\"vin\":\"" + VIN + "\",\"name\":\"My Car\"},\"errors\":[]}");
-        HttpFields headers = new HttpFields();
+        HttpFields.Mutable headers = HttpFields.build();
         headers.add("RateLimit-Remaining", "19");
         headers.add("RateLimit-Reset", "3600");
         headers.add("X-API-Key-Expires-At", "2027-01-01T00:00:00Z");
@@ -106,7 +108,7 @@ class MySkodaApiClientTest {
         when(contentResponseMock.getStatus()).thenReturn(401);
         when(contentResponseMock.getContentAsString()).thenReturn(
                 "{\"type\":\"https://public.api.connect.skoda-auto.cz/problems/api-key-expired\",\"title\":\"Unauthorized\",\"status\":401,\"detail\":\"expired\"}");
-        when(contentResponseMock.getHeaders()).thenReturn(new HttpFields());
+        when(contentResponseMock.getHeaders()).thenReturn(HttpFields.EMPTY);
 
         MySkodaAuthException exception = org.junit.jupiter.api.Assertions.assertThrows(MySkodaAuthException.class,
                 () -> client.getVehicle(VIN));
@@ -120,7 +122,7 @@ class MySkodaApiClientTest {
         when(contentResponseMock.getStatus()).thenReturn(401);
         when(contentResponseMock.getContentAsString()).thenReturn(
                 "{\"type\":\"about:blank\",\"title\":\"Unauthorized\",\"status\":401,\"detail\":\"invalid key\"}");
-        when(contentResponseMock.getHeaders()).thenReturn(new HttpFields());
+        when(contentResponseMock.getHeaders()).thenReturn(HttpFields.EMPTY);
 
         MySkodaAuthException exception = org.junit.jupiter.api.Assertions.assertThrows(MySkodaAuthException.class,
                 () -> client.getVehicle(VIN));
@@ -134,7 +136,7 @@ class MySkodaApiClientTest {
         when(contentResponseMock.getStatus()).thenReturn(403);
         when(contentResponseMock.getContentAsString()).thenReturn(
                 "{\"type\":\"https://public.api.connect.skoda-auto.cz/problems/api-key-not-authorized\",\"title\":\"Forbidden\",\"status\":403,\"detail\":\"not authorized\"}");
-        when(contentResponseMock.getHeaders()).thenReturn(new HttpFields());
+        when(contentResponseMock.getHeaders()).thenReturn(HttpFields.EMPTY);
 
         MySkodaAuthException exception = org.junit.jupiter.api.Assertions.assertThrows(MySkodaAuthException.class,
                 () -> client.getVehicle(VIN));
@@ -148,7 +150,7 @@ class MySkodaApiClientTest {
         when(contentResponseMock.getStatus()).thenReturn(429);
         when(contentResponseMock.getContentAsString()).thenReturn(
                 "{\"type\":\"https://public.api.connect.skoda-auto.cz/problems/rate-limit-exceeded\",\"title\":\"Too Many Requests\",\"status\":429,\"detail\":\"quota exceeded\"}");
-        HttpFields headers = new HttpFields();
+        HttpFields.Mutable headers = HttpFields.build();
         headers.add("Retry-After", "60");
         when(contentResponseMock.getHeaders()).thenReturn(headers);
 
@@ -166,7 +168,7 @@ class MySkodaApiClientTest {
         when(contentResponseMock.getStatus()).thenReturn(429);
         when(contentResponseMock.getContentAsString()).thenReturn(
                 "{\"type\":\"https://public.api.connect.skoda-auto.cz/problems/rate-limit-exceeded\",\"status\":429}");
-        HttpFields headers = new HttpFields();
+        HttpFields.Mutable headers = HttpFields.build();
         headers.add("Retry-After", "600");
         when(contentResponseMock.getHeaders()).thenReturn(headers);
         org.junit.jupiter.api.Assertions.assertThrows(MySkodaRateLimitException.class, () -> client.getVehicle(VIN));
@@ -178,7 +180,7 @@ class MySkodaApiClientTest {
         // ... while another vehicle using the same key is not affected
         when(contentResponseMock.getStatus()).thenReturn(200);
         when(contentResponseMock.getContentAsString()).thenReturn("{\"vehicle\":{\"vin\":\"" + OTHER_VIN + "\"}}");
-        when(contentResponseMock.getHeaders()).thenReturn(new HttpFields());
+        when(contentResponseMock.getHeaders()).thenReturn(HttpFields.EMPTY);
         assertThat(client.getVehicle(OTHER_VIN).vehicle.vin, is(OTHER_VIN));
     }
 
@@ -187,7 +189,7 @@ class MySkodaApiClientTest {
         when(contentResponseMock.getStatus()).thenReturn(429);
         when(contentResponseMock.getContentAsString()).thenReturn(
                 "{\"type\":\"https://public.api.connect.skoda-auto.cz/problems/vehicle-not-accepting-requests\",\"status\":429,\"detail\":\"try later\"}");
-        when(contentResponseMock.getHeaders()).thenReturn(new HttpFields());
+        when(contentResponseMock.getHeaders()).thenReturn(HttpFields.EMPTY);
 
         MySkodaApiException exception = org.junit.jupiter.api.Assertions.assertThrows(MySkodaApiException.class,
                 () -> client.startCharging(VIN));
@@ -204,7 +206,7 @@ class MySkodaApiClientTest {
         when(contentResponseMock.getStatus()).thenReturn(403);
         when(contentResponseMock.getContentAsString()).thenReturn(
                 "{\"type\":\"https://public.api.connect.skoda-auto.cz/problems/operation-not-authorized\",\"status\":403,\"detail\":\"refused\"}");
-        when(contentResponseMock.getHeaders()).thenReturn(new HttpFields());
+        when(contentResponseMock.getHeaders()).thenReturn(HttpFields.EMPTY);
 
         MySkodaApiException exception = org.junit.jupiter.api.Assertions.assertThrows(MySkodaApiException.class,
                 () -> client.startCharging(VIN));
@@ -216,7 +218,7 @@ class MySkodaApiClientTest {
     @Test
     void setChargingLimitSendsPutWithTargetStateOfCharge() throws Exception {
         when(contentResponseMock.getStatus()).thenReturn(202);
-        when(contentResponseMock.getHeaders()).thenReturn(new HttpFields());
+        when(contentResponseMock.getHeaders()).thenReturn(HttpFields.EMPTY);
 
         client.setChargingLimit(VIN, 80);
 
@@ -229,7 +231,7 @@ class MySkodaApiClientTest {
     @Test
     void setChargeModeSendsPutWithChargeMode() throws Exception {
         when(contentResponseMock.getStatus()).thenReturn(202);
-        when(contentResponseMock.getHeaders()).thenReturn(new HttpFields());
+        when(contentResponseMock.getHeaders()).thenReturn(HttpFields.EMPTY);
 
         client.setChargeMode(VIN, "TIMER");
 
@@ -242,7 +244,7 @@ class MySkodaApiClientTest {
     @Test
     void startAuxiliaryHeatingLeavesOutUnsupportedFields() throws Exception {
         when(contentResponseMock.getStatus()).thenReturn(202);
-        when(contentResponseMock.getHeaders()).thenReturn(new HttpFields());
+        when(contentResponseMock.getHeaders()).thenReturn(HttpFields.EMPTY);
 
         client.startAuxiliaryHeating(VIN, "1234", 600, null, null);
 
@@ -253,7 +255,7 @@ class MySkodaApiClientTest {
     @Test
     void startAuxiliaryHeatingSendsSupportedFields() throws Exception {
         when(contentResponseMock.getStatus()).thenReturn(202);
-        when(contentResponseMock.getHeaders()).thenReturn(new HttpFields());
+        when(contentResponseMock.getHeaders()).thenReturn(HttpFields.EMPTY);
 
         client.startAuxiliaryHeating(VIN, "1234", 600, "VENTILATION", new TargetTemperature(22.5, "CELSIUS"));
 
@@ -266,7 +268,7 @@ class MySkodaApiClientTest {
         when(contentResponseMock.getStatus()).thenReturn(400);
         when(contentResponseMock.getContentAsString()).thenReturn(
                 "{\"type\":\"about:blank\",\"title\":\"Bad Request\",\"status\":400,\"detail\":\"Invalid charging limit.\",\"parameter\":\"targetStateOfChargeInPercent\",\"rejectedValue\":55,\"allowedValues\":[50,60,70,80,90,100]}");
-        when(contentResponseMock.getHeaders()).thenReturn(new HttpFields());
+        when(contentResponseMock.getHeaders()).thenReturn(HttpFields.EMPTY);
 
         MySkodaApiException exception = org.junit.jupiter.api.Assertions.assertThrows(MySkodaApiException.class,
                 () -> client.setChargingLimit(VIN, 55));
@@ -279,7 +281,7 @@ class MySkodaApiClientTest {
     void getVehicleLimitsResponseToIncludedParts() throws Exception {
         when(contentResponseMock.getStatus()).thenReturn(200);
         when(contentResponseMock.getContentAsString()).thenReturn("{\"vehicle\":{\"vin\":\"" + VIN + "\"}}");
-        when(contentResponseMock.getHeaders()).thenReturn(new HttpFields());
+        when(contentResponseMock.getHeaders()).thenReturn(HttpFields.EMPTY);
 
         client.getVehicle(VIN, "chargingProfiles", "operations");
 
@@ -290,7 +292,7 @@ class MySkodaApiClientTest {
     @Test
     void updateChargingProfileSendsCompleteProfile() throws Exception {
         when(contentResponseMock.getStatus()).thenReturn(202);
-        when(contentResponseMock.getHeaders()).thenReturn(new HttpFields());
+        when(contentResponseMock.getHeaders()).thenReturn(HttpFields.EMPTY);
         JsonObject profile = JsonParser
                 .parseString("{\"id\":123,\"name\":\"HOME\",\"settings\":{},\"timers\":[{\"id\":1}]}")
                 .getAsJsonObject();
@@ -304,12 +306,14 @@ class MySkodaApiClientTest {
     }
 
     private String sentBody() {
-        ArgumentCaptor<ContentProvider> captor = ArgumentCaptor.forClass(ContentProvider.class);
-        verify(requestMock).content(captor.capture());
-        StringBuilder body = new StringBuilder();
-        for (ByteBuffer buffer : captor.getValue()) {
-            body.append(StandardCharsets.UTF_8.decode(buffer));
+        ArgumentCaptor<StringRequestContent> captor = ArgumentCaptor.forClass(StringRequestContent.class);
+        verify(requestMock).body(captor.capture());
+        StringRequestContent content = captor.getValue();
+        assertThat(content.getContentType(), is("application/json"));
+        try {
+            return Content.Source.asString(content, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         }
-        return body.toString();
     }
 }

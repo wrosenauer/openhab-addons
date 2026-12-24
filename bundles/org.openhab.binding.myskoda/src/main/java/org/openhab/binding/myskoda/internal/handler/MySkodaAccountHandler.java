@@ -53,8 +53,7 @@ public class MySkodaAccountHandler extends BaseBridgeHandler {
     public void initialize() {
         MySkodaAccountConfiguration config = getConfigAs(MySkodaAccountConfiguration.class);
         if (config.apiKey.isBlank()) {
-            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR,
-                    "@text/myskoda.account.no-api-key");
+            updateStatus(ThingStatusDetail.CONFIGURATION_ERROR, "@text/myskoda.account.no-api-key");
             return;
         }
         MySkodaApiClient client = retainedClient;
@@ -110,7 +109,7 @@ public class MySkodaAccountHandler extends BaseBridgeHandler {
      */
     public void reportAuthError(MySkodaAuthException e) {
         if (e.isKeyRejected()) {
-            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR,
+            updateStatus(ThingStatusDetail.CONFIGURATION_ERROR,
                     e.isExpired() ? "@text/myskoda.account.api-key-expired" : "@text/myskoda.account.api-key-rejected");
         }
     }

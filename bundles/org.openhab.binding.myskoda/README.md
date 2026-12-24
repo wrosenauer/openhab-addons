@@ -358,7 +358,7 @@ semantic class (`Point`) yet, and it never updates them afterwards. When a new b
 changes the tags of a channel, items that already have a class keep their old tags: change the
 semantic class in the item settings, or remove its semantic tags and restart openHAB, which then
 adds the channel's current tags. Unlinking and linking the item again does not help, because
-removing a link only removes the channel's *current* tags.
+removing a link only removes the channel's _current_ tags.
 
 ### Is a setting read-only on purpose?
 
@@ -379,6 +379,13 @@ or days old.
 
 The binding has not been released as part of openHAB yet, so there are no version numbers; the
 dates below refer to the entries in the [changelog](#changelog).
+
+### From openHAB 5.2 to 5.3
+
+openHAB 5.3 replaced the HTTP client library (Jetty 9) that the binding uses by an incompatible
+version (Jetty 12), so each openHAB version needs its own build of the binding: a build for 5.2
+does not start on 5.3 and vice versa. Remove the old JAR from the `addons` folder and install the
+one built for 5.3. Things, items and links are kept, no other change is needed.
 
 ### From the 2026-10-14 Version
 
@@ -452,6 +459,10 @@ are not affected.
   renamed or removed.
 
 ## Changelog
+
+### 2026-12-24
+
+- Support openHAB 5.3 (Jetty 12). There is no change in functionality.
 
 ### 2026-12-01
 

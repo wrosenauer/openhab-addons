@@ -82,9 +82,11 @@ class UpdateInstructionTagsTest {
 
     private static Set<String> tags(Element element) {
         Set<String> tags = new TreeSet<>();
-        NodeList tagElements = element.getElementsByTagName("tag");
-        for (int i = 0; i < tagElements.getLength(); i++) {
-            tags.add(tagElements.item(i).getTextContent().trim());
+        for (String tagName : List.of("point", "property")) {
+            NodeList tagElements = element.getElementsByTagName(tagName);
+            for (int i = 0; i < tagElements.getLength(); i++) {
+                tags.add(tagName + ":" + tagElements.item(i).getTextContent().trim());
+            }
         }
         return tags;
     }
